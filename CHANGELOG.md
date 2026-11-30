@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **ADR-024 no longer names polling as a way to propagate a decision.** It said that without
+  Postgres, polling `getPendingRequests()` carries decisions across nodes. Nothing polls, and it
+  could not: the method returns only pending requests, so a decided one is never in it. A dated
+  amendment corrects both sentences and records why, with `NOTIFY`, a decision no node waits for
+  is logged only at DEBUG. No decision changed.
+
 ### Fixed
 
 - **`autoDiscovery: false` turns package scanning off, as documented.** The runtime scanned

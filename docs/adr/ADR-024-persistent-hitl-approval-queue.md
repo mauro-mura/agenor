@@ -142,3 +142,34 @@ the new builder setter.
 - Full event-sourced HITL replay (agent re-registers future after restart via persistent request ID)
 - Consul / NATS / Kafka-based HITL propagation
 - Distributed timeout coordination (currently each JVM sets its own local timeout)
+
+---
+
+## Amendment — 2026-11-30: nothing polls, and polling could not carry a decision
+
+**Status**: Accepted. Corrects the last paragraph of *Cross-node propagation* and the second
+*Negative / trade-offs* bullet; the design stands.
+
+### What is so
+
+**Without Postgres there is no cross-node propagation, by polling or otherwise.** Both sentences
+named polling `getPendingRequests()` as the mechanism for non-Postgres databases. Nothing in the
+tree polls it, and no caller could use it that way: it returns only rows still `PENDING`, so a
+request drops out of it at the moment it is decided, and the decision is never in what it
+returns. Re-submitting does not help either, since `submit` ignores a row that is no longer
+`PENDING`. A decision reaches a waiting future only when it is submitted on the JVM that holds
+it, or arrives there through Postgres `NOTIFY`. `docs/hitl-persistence.md` was corrected for the
+same claim at `b093ff1`.
+
+What a decision nobody waits for leaves behind is unchanged: the row says `APPROVED`, `REJECTED`
+or `MODIFIED`, and nothing acts on it. Without `NOTIFY`, `submit` logs that at WARN, because the
+local future is the only way a decision could travel. With `NOTIFY` it logs at DEBUG, because
+`NOTIFY` is not acknowledged and the future may be on another node: the gate cannot tell a
+delivered decision from one no node was waiting for.
+
+### What is not decided here
+
+Whether the gate should record delivery (for instance a column written when a future completes),
+which would make an undelivered decision visible in the table on either transport. Recovering
+decided requests after a restart stays with the application, as *Out of scope* says; the
+`agenor-example-helpdesk` application does it from the request's own action and payload.
