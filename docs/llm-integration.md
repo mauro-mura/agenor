@@ -45,7 +45,7 @@ agenor-runtime-llm / dev.agenor.runtime.memory.llm
 ├── FixedWindowStrategy.java
 ├── SlidingWindowStrategy.java
 ├── SummarizationStrategy.java
-├── ModelTokenLimits.java        # Known model context sizes
+├── ModelTokenLimits.java        # Registered model context sizes
 └── SimpleTokenEstimator.java
 ```
 
@@ -474,16 +474,20 @@ public class ImportanceStrategy implements ContextWindowStrategy {
 
 ### ModelTokenLimits
 
-`ModelTokenLimits` provides a registry of known model context window sizes:
+`ModelTokenLimits` is the registry the memory manager reads a model's context window from. Each
+adapter registers only its own default model, and the Spring Boot starter registers its own
+defaults; every other model is registered by the application that uses it:
 
 ```java
-int limit = ModelTokenLimits.getLimit("gpt-4o");    // 128_000
-int limit = ModelTokenLimits.getLimit("claude-3-opus-20240229"); // 200_000
-int limit = ModelTokenLimits.getLimit("unknown");    // DEFAULT_LIMIT (4096)
+int limit = ModelTokenLimits.getLimit("gpt-4o");      // 128_000, OpenAIProvider's default
+int limit = ModelTokenLimits.getLimit("qwen3:14b");   // DEFAULT_LIMIT (4096) until registered
 
-// Register a custom model
-ModelTokenLimits.register("my-fine-tuned-model", 16_384);
+ModelTokenLimits.register("qwen3:14b", 40_960);  // the context length `ollama show` reports
 ```
+
+A name resolves by prefix as well, so `"qwen3"` covers every `qwen3:` tag. That is also why no
+catalogue ships with the adapters: up to 0.42.0 they registered 77 model ids, and an old
+entry such as `"gemma"` gave `gemma4:31b` 8,192 tokens without a warning.
 
 A model not registered here does not fail — it silently gets `DEFAULT_LIMIT` (4,096 tokens),
 which can be far smaller than the model's real window and trims conversation history much
@@ -495,9 +499,8 @@ A model is named by its string id (`LLMRequest.builder().model("gpt-5")`), and e
 `getDefaultModel()` names one when none is given. Up to 0.42.0 each provider also had a `Models`
 enum; it was removed in 0.43.0, because a public enum of model constants goes stale the day the
 vendor ships a model it does not list, and removing a retired constant breaks the API.
-`getAvailableModels()` is not a live query against the provider's API — it returns the fixed list
-of models this adapter registers a context window for, so a model missing from it can still be
-requested by name; it simply will not appear in that list.
+`getAvailableModels()` is not a live query against the provider's API: since 0.43.0 it returns
+only the provider's default model, and any other model can still be requested by name.
 
 ### Injecting LLMMemoryManager into the runtime
 

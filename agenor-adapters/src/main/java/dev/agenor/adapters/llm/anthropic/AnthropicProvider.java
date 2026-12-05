@@ -28,36 +28,17 @@ public class AnthropicProvider implements LLMProvider {
     private static final String DEFAULT_MODEL = "claude-sonnet-4-6";
 
     /**
-     * The Anthropic models whose context window this provider knows, in the order
-     * {@link #getAvailableModels()} lists them. Any other id can still be named; it gets
-     * the fallback window unless one is registered with {@link ModelTokenLimits#register}.
+     * The context window of {@link #DEFAULT_MODEL}, registered so that a provider built with no
+     * model name gets a memory budget that fits it. Any other model gets
+     * {@link ModelTokenLimits#DEFAULT_LIMIT}, with a warning, until the application registers its
+     * window with {@link ModelTokenLimits#register}. The adapter keeps no catalogue of models: one
+     * goes stale the day the vendor ships a model it does not list, and through prefix matching a
+     * stale entry gives a newer model the wrong window without a warning.
      */
-    private static final Map<String, Integer> CONTEXT_WINDOWS;
+    private static final int DEFAULT_MODEL_CONTEXT_WINDOW = 200_000;
 
     static {
-        Map<String, Integer> windows = new LinkedHashMap<>();
-        // Claude 4.x family
-        windows.put("claude-opus-4-6",            200_000);
-        windows.put("claude-sonnet-4-6",          200_000);
-        windows.put("claude-opus-4-5-20251101",   200_000);
-        windows.put("claude-opus-4-1",            200_000);
-        windows.put("claude-opus-4-20250514",     200_000);
-        windows.put("claude-sonnet-4-5",          200_000);
-        windows.put("claude-sonnet-4-20250514",   200_000);
-        windows.put("claude-haiku-4-5-20251001",  200_000);
-        // Claude 3.x family
-        windows.put("claude-3-7-sonnet-20250219", 200_000);
-        windows.put("claude-3-5-sonnet-20241022", 200_000);
-        windows.put("claude-3-5-haiku-20241022",  200_000);
-        windows.put("claude-3-5-sonnet-20240620", 200_000);
-        windows.put("claude-3-opus-20240229",     200_000);
-        windows.put("claude-3-haiku-20240307",    200_000);
-        // Claude 2.x (legacy)
-        windows.put("claude-2.1",                 200_000);
-        windows.put("claude-2.0",                 100_000);
-        windows.put("claude-instant-1.2",         100_000);
-        CONTEXT_WINDOWS = Collections.unmodifiableMap(windows);
-        CONTEXT_WINDOWS.forEach(ModelTokenLimits::register);
+        ModelTokenLimits.register(DEFAULT_MODEL, DEFAULT_MODEL_CONTEXT_WINDOW);
     }
 
     private AnthropicProvider(Builder builder) {
@@ -212,7 +193,7 @@ public class AnthropicProvider implements LLMProvider {
     @Override
     public CompletableFuture<List<String>> getAvailableModels() {
         return CompletableFuture.completedFuture(
-            List.copyOf(CONTEXT_WINDOWS.keySet())
+            List.of(DEFAULT_MODEL)
         );
     }
 

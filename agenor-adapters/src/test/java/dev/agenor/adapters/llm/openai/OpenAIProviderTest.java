@@ -674,17 +674,9 @@ class OpenAIProviderTest {
         }
 
         @Test
-        @DisplayName("should return available models list")
-        void getAvailableModels_shouldReturnExpectedModels() throws Exception {
-            CompletableFuture<List<String>> modelsFuture = provider.getAvailableModels();
-            List<String> models = modelsFuture.get();
-
-            assertNotNull(models);
-            assertTrue(models.contains("gpt-4o"));
-            assertTrue(models.contains("gpt-4o-mini"));
-            assertTrue(models.contains("gpt-4-turbo"));
-            assertTrue(models.contains("gpt-4"));
-            assertTrue(models.contains("gpt-3.5-turbo"));
+        @DisplayName("lists only the default model: the adapter keeps no catalogue")
+        void getAvailableModels_shouldListOnlyTheDefault() throws Exception {
+            assertEquals(List.of("gpt-4o"), provider.getAvailableModels().get());
         }
 
         @Test
@@ -1077,8 +1069,13 @@ class OpenAIProviderTest {
         @Test
         @DisplayName("known context windows are registered with their size")
         void knownContextWindows_shouldHaveTheirSize() {
-            assertEquals(1_000_000, ModelTokenLimits.getLimit("gpt-4.1-mini"));
             assertEquals(128_000, ModelTokenLimits.getLimit("gpt-4o"));
+        }
+
+        @Test
+        @DisplayName("no other model is registered by the adapter")
+        void otherModels_shouldNotBeRegistered() {
+            assertFalse(ModelTokenLimits.isKnown("gpt-4.1-mini"));
         }
     }
 }

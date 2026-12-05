@@ -173,8 +173,9 @@ LLMProvider ollama = LLMProviderFactory.ollama()
 | `AnthropicProvider` | ✅ | ✅ |
 | `OllamaProvider` | ✅ | ✅ when the model supports tools |
 
-Any model the vendor serves can be named by its id. `getAvailableModels()` lists only the ones
-whose context window the adapter registers, not what the vendor offers.
+Any model the vendor serves can be named by its id. The adapter registers the context window of
+its default model only; register any other with `ModelTokenLimits.register(id, window)`, or the
+memory manager budgets 4,096 tokens for it. `getAvailableModels()` returns the default model.
 
 ### Builder options (all providers)
 

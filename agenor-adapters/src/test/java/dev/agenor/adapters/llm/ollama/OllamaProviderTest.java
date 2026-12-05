@@ -448,15 +448,10 @@ class OllamaProviderTest {
         }
 
         @Test
-        @DisplayName("should contain expected base models")
-        void getAvailableModels_shouldContainBaseModels() throws Exception {
+        @DisplayName("lists only the default model: the adapter keeps no catalogue")
+        void getAvailableModels_shouldListOnlyTheDefault() throws Exception {
             OllamaProvider provider = OllamaProvider.builder().build();
-            List<String> models = provider.getAvailableModels().get(5, TimeUnit.SECONDS);
-
-            // Verify key model families are represented (no hardcoded count)
-            assertTrue(models.stream().anyMatch(m -> m.startsWith("llama")));
-            assertTrue(models.stream().anyMatch(m -> m.startsWith("mistral")));
-            assertTrue(models.stream().anyMatch(m -> m.startsWith("gemma")));
+            assertEquals(List.of("llama3.2"), provider.getAvailableModels().get(5, TimeUnit.SECONDS));
         }
 
         @Test
@@ -503,9 +498,15 @@ class OllamaProviderTest {
         void knownContextWindows_shouldHaveTheirSize() {
             assertEquals(128_000, ModelTokenLimits.getLimit("llama3.2"));
             assertEquals(128_000, ModelTokenLimits.getLimit("llama3.2:3b"));
-            assertEquals(128_000, ModelTokenLimits.getLimit("llama3.1:70b"));
-            assertEquals(16_384, ModelTokenLimits.getLimit("codellama:34b"));
-            assertEquals(65_536, ModelTokenLimits.getLimit("mixtral:8x22b"));
+        }
+
+        @Test
+        @DisplayName("a newer model is not given an older family's window by prefix")
+        void newerModel_shouldNotInheritAStaleWindow() {
+            // With the catalogue, "gemma4:31b" matched the "gemma" entry and got 8,192 tokens
+            // without a warning. Unregistered, it falls back to the default with one.
+            assertFalse(ModelTokenLimits.isKnown("gemma4:31b"));
+            assertFalse(ModelTokenLimits.isKnown("llama3.3:70b"));
         }
 
         @Test
@@ -515,7 +516,6 @@ class OllamaProviderTest {
                 .modelName("llama3.1:70b")
                 .build();
             assertNotNull(provider);
-            assertTrue(ModelTokenLimits.hasModel("llama3.1:70b"));
         }
     }
 
