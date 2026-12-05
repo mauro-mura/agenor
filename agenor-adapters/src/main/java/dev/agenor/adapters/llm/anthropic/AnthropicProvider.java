@@ -24,59 +24,40 @@ public class AnthropicProvider implements LLMProvider {
     private final AnthropicStreamingChatModel streamingModel;
     private final String modelName;
 
+    /** The model a provider built without {@code modelName} uses. */
+    private static final String DEFAULT_MODEL = "claude-sonnet-4-6";
+
     /**
-     * Known Anthropic model identifiers and their context window sizes.
-     *
-     * @deprecated since 0.36.0, for removal in 0.43.0. A public enum of model constants goes
-     *             stale the day Anthropic ships a model it does not list, and removing a
-     *             retired constant is itself a breaking change — so offering one at all works
-     *             against ever reaching a release with no breaking entry. Name a model by its
-     *             string id instead; every request has honoured one since 0.35.0, and
-     *             {@link #getDefaultModel()} still names a sensible default when none is given.
-     *             If the model needs a context window other than the fallback, register one
-     *             directly with {@link dev.agenor.core.memory.llm.ModelTokenLimits#register}.
+     * The Anthropic models whose context window this provider knows, in the order
+     * {@link #getAvailableModels()} lists them. Any other id can still be named; it gets
+     * the fallback window unless one is registered with {@link ModelTokenLimits#register}.
      */
-    @Deprecated(since = "0.36.0", forRemoval = true)
-    public enum Models {
-        // Claude 4.x family
-        CLAUDE_OPUS_4_6      ("claude-opus-4-6",            200_000),
-        CLAUDE_SONNET_4_6    ("claude-sonnet-4-6",          200_000),
-        CLAUDE_OPUS_4_5      ("claude-opus-4-5-20251101",   200_000),
-        CLAUDE_OPUS_4_1      ("claude-opus-4-1",            200_000),
-        CLAUDE_OPUS_4        ("claude-opus-4-20250514",     200_000),
-        CLAUDE_SONNET_4_5    ("claude-sonnet-4-5",          200_000),
-        CLAUDE_SONNET_4      ("claude-sonnet-4-20250514",   200_000),
-        CLAUDE_HAIKU_4_5     ("claude-haiku-4-5-20251001",  200_000),
-        // Claude 3.x family
-        CLAUDE_3_7_SONNET    ("claude-3-7-sonnet-20250219", 200_000),
-        CLAUDE_3_5_SONNET    ("claude-3-5-sonnet-20241022", 200_000),
-        CLAUDE_3_5_HAIKU     ("claude-3-5-haiku-20241022",  200_000),
-        CLAUDE_3_5_SONNET_V1 ("claude-3-5-sonnet-20240620", 200_000),
-        CLAUDE_3_OPUS        ("claude-3-opus-20240229",     200_000),
-        CLAUDE_3_HAIKU       ("claude-3-haiku-20240307",    200_000),
-        // Claude 2.x (legacy)
-        CLAUDE_2_1           ("claude-2.1",                 200_000),
-        CLAUDE_2_0           ("claude-2.0",                 100_000),
-        CLAUDE_INSTANT_1_2   ("claude-instant-1.2",         100_000);
-
-        public final String id;
-        public final int contextWindow;
-
-        Models(String id, int contextWindow) {
-            this.id = id;
-            this.contextWindow = contextWindow;
-        }
-    }
+    private static final Map<String, Integer> CONTEXT_WINDOWS;
 
     static {
-        registerContextWindows();
-    }
-
-    // Annotations cannot sit on a static initializer block itself, hence the indirection.
-    @SuppressWarnings("deprecation") // the deprecated Models enum is this registration's own data
-    private static void registerContextWindows() {
-        Arrays.stream(Models.values())
-            .forEach(m -> ModelTokenLimits.register(m.id, m.contextWindow));
+        Map<String, Integer> windows = new LinkedHashMap<>();
+        // Claude 4.x family
+        windows.put("claude-opus-4-6",            200_000);
+        windows.put("claude-sonnet-4-6",          200_000);
+        windows.put("claude-opus-4-5-20251101",   200_000);
+        windows.put("claude-opus-4-1",            200_000);
+        windows.put("claude-opus-4-20250514",     200_000);
+        windows.put("claude-sonnet-4-5",          200_000);
+        windows.put("claude-sonnet-4-20250514",   200_000);
+        windows.put("claude-haiku-4-5-20251001",  200_000);
+        // Claude 3.x family
+        windows.put("claude-3-7-sonnet-20250219", 200_000);
+        windows.put("claude-3-5-sonnet-20241022", 200_000);
+        windows.put("claude-3-5-haiku-20241022",  200_000);
+        windows.put("claude-3-5-sonnet-20240620", 200_000);
+        windows.put("claude-3-opus-20240229",     200_000);
+        windows.put("claude-3-haiku-20240307",    200_000);
+        // Claude 2.x (legacy)
+        windows.put("claude-2.1",                 200_000);
+        windows.put("claude-2.0",                 100_000);
+        windows.put("claude-instant-1.2",         100_000);
+        CONTEXT_WINDOWS = Collections.unmodifiableMap(windows);
+        CONTEXT_WINDOWS.forEach(ModelTokenLimits::register);
     }
 
     private AnthropicProvider(Builder builder) {
@@ -229,10 +210,9 @@ public class AnthropicProvider implements LLMProvider {
     }
 
     @Override
-    @SuppressWarnings("deprecation") // Models is this list's data source until 0.43.0 removes it
     public CompletableFuture<List<String>> getAvailableModels() {
         return CompletableFuture.completedFuture(
-            Arrays.stream(Models.values()).map(m -> m.id).toList()
+            List.copyOf(CONTEXT_WINDOWS.keySet())
         );
     }
 
@@ -242,8 +222,7 @@ public class AnthropicProvider implements LLMProvider {
     }
 
     @Override
-    @SuppressWarnings("deprecation")
-    public String getDefaultModel() { return Models.CLAUDE_SONNET_4_6.id; }
+    public String getDefaultModel() { return DEFAULT_MODEL; }
 
 
     private List<ChatMessage> convertMessages(LLMRequest request) {
@@ -270,7 +249,7 @@ public class AnthropicProvider implements LLMProvider {
     public static class Builder {
         private String apiKey;
         private String baseUrl;
-        private String modelName = Models.CLAUDE_SONNET_4_6.id;
+        private String modelName = DEFAULT_MODEL;
         private Double temperature = 0.7;
         private Integer maxTokens = 4096;
         private Duration timeout = Duration.ofSeconds(60);
@@ -287,17 +266,12 @@ public class AnthropicProvider implements LLMProvider {
             return this;
         }
 
-        /** Set model by string ID (for custom/external models). */
+        /** The model, by the id Anthropic gives it; default {@code "claude-sonnet-4-6"}. */
         public Builder modelName(String modelName) {
             this.modelName = modelName;
             return this;
         }
 
-        /** Set model by enum constant — preferred for known models. */
-        public Builder modelName(Models model) {
-            this.modelName = model.id;
-            return this;
-        }
 
         public Builder temperature(Double temperature) {
             this.temperature = temperature;

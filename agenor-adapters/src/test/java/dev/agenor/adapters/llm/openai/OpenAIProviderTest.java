@@ -1057,53 +1057,28 @@ class OpenAIProviderTest {
         }
 
         @Test
-        @DisplayName("all enum entries must be registered in ModelTokenLimits")
-        void allEnumEntries_shouldBeRegistered() {
-            Arrays.stream(OpenAIProvider.Models.values()).forEach(m ->
-                assertTrue(ModelTokenLimits.hasModel(m.id),
-                    m.name() + " (" + m.id + ") missing from ModelTokenLimits"));
+        @DisplayName("every listed model must be registered in ModelTokenLimits")
+        void listedModels_shouldBeRegistered() throws Exception {
+            List<String> models = OpenAIProvider.builder().apiKey("dummy-key").build().getAvailableModels().get(5, TimeUnit.SECONDS);
+            assertFalse(models.isEmpty());
+            models.forEach(id ->
+                assertTrue(ModelTokenLimits.hasModel(id), id + " missing from ModelTokenLimits"));
         }
 
         @Test
-        @DisplayName("all enum context windows must match ModelTokenLimits")
-        void allEnumEntries_contextWindowShouldMatch() {
-            Arrays.stream(OpenAIProvider.Models.values()).forEach(m ->
-                assertEquals(m.contextWindow, ModelTokenLimits.getLimit(m.id),
-                    "Wrong context window for " + m.name()));
-        }
-
-        @Test
-        @DisplayName("getAvailableModels() must equal enum IDs")
-        void getAvailableModels_shouldEqualEnumIds() throws Exception {
+        @DisplayName("getDefaultModel() must be a listed model")
+        void defaultModel_shouldBeListed() throws Exception {
             OpenAIProvider provider = OpenAIProvider.builder().apiKey("dummy-key").build();
-            List<String> models = provider.getAvailableModels().get(5, TimeUnit.SECONDS);
-            List<String> enumIds = Arrays.stream(OpenAIProvider.Models.values())
-                .map(m -> m.id).toList();
-            assertEquals(enumIds.size(), models.size());
-            assertTrue(models.containsAll(enumIds));
+            assertTrue(provider.getAvailableModels().get(5, TimeUnit.SECONDS)
+                    .contains(provider.getDefaultModel()),
+                "Default model '" + provider.getDefaultModel() + "' is not listed");
         }
 
         @Test
-        @DisplayName("getDefaultModel() must be a known enum entry")
-        void defaultModel_shouldBeInEnum() {
-            OpenAIProvider provider = OpenAIProvider.builder().apiKey("dummy-key").build();
-            String defaultModel = provider.getDefaultModel();
-            assertTrue(
-                Arrays.stream(OpenAIProvider.Models.values()).anyMatch(m -> m.id.equals(defaultModel)),
-                "Default model '" + defaultModel + "' not found in Models enum");
-        }
-
-        @Test
-        @DisplayName("builder modelName(enum) should resolve to enum id")
-        void builderModelNameEnum_shouldResolveToId() {
-            OpenAIProvider provider = OpenAIProvider.builder()
-                .apiKey("dummy-key")
-                .modelName(OpenAIProvider.Models.GPT_4O)
-                .build();
-            assertEquals(OpenAIProvider.Models.GPT_4O.id, provider.getDefaultModel());
-            // spot-check known values
-            assertEquals("gpt-4.1-mini", OpenAIProvider.Models.GPT_4_1_MINI.id);
-            assertEquals(1_000_000, OpenAIProvider.Models.GPT_4_1_MINI.contextWindow);
+        @DisplayName("known context windows are registered with their size")
+        void knownContextWindows_shouldHaveTheirSize() {
+            assertEquals(1_000_000, ModelTokenLimits.getLimit("gpt-4.1-mini"));
+            assertEquals(128_000, ModelTokenLimits.getLimit("gpt-4o"));
         }
     }
 }

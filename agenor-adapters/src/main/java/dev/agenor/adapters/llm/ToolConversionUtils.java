@@ -54,9 +54,8 @@ public final class ToolConversionUtils {
      * @param provider the provider name, used only in the exception message
      * @param message  a message with role {@code FUNCTION}
      * @throws LLMException {@code INVALID_REQUEST} if {@code message} carries no
-     *         {@link LLMMessage#functionCallId()} — built with the deprecated
-     *         {@link LLMMessage#function(String, String)} rather than
-     *         {@link LLMMessage#function(FunctionCall, String)} — since a provider cannot pair an
+     *         {@link LLMMessage#functionCallId()} — built from a {@link FunctionCall} that has
+     *         no id, or through the record constructor — since a provider cannot pair an
      *         unidentified result to the call it answers
      */
     public static ToolExecutionResultMessage convertFunctionResultToToolExecutionResultMessage(

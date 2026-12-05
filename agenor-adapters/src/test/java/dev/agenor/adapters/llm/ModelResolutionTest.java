@@ -92,7 +92,7 @@ class ModelResolutionTest {
             provider().chat(request(null)).get(5, TimeUnit.SECONDS);
 
             verify(openAiChatModel).chat(captor.capture());
-            assertThat(captor.getValue().modelName()).isEqualTo(OpenAIProvider.Models.GPT_4O.id);
+            assertThat(captor.getValue().modelName()).isEqualTo("gpt-4o");
         }
 
         @Test
@@ -104,7 +104,7 @@ class ModelResolutionTest {
             provider().chat(request("   ")).get(5, TimeUnit.SECONDS);
 
             verify(openAiChatModel).chat(captor.capture());
-            assertThat(captor.getValue().modelName()).isEqualTo(OpenAIProvider.Models.GPT_4O.id);
+            assertThat(captor.getValue().modelName()).isEqualTo("gpt-4o");
         }
     }
 
@@ -145,7 +145,7 @@ class ModelResolutionTest {
 
             verify(anthropicChatModel).chat(captor.capture());
             assertThat(captor.getValue().modelName())
-                    .isEqualTo(AnthropicProvider.Models.CLAUDE_SONNET_4_6.id);
+                    .isEqualTo("claude-sonnet-4-6");
         }
     }
 

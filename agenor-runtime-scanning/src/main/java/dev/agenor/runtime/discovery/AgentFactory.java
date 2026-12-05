@@ -197,18 +197,4 @@ public class AgentFactory {
     public AgentDescriptor createDescriptor(Class<? extends dev.agenor.core.Agent> agentClass, dev.agenor.core.Agent agent) {
         return AgentDescriptors.create(agentClass, agent);
     }
-
-    /**
-     * Scan for agent classes in the given packages.
-     *
-     * @param packageNames packages to scan
-     * @return set of classes annotated with @Agent
-     * @deprecated since 0.40.0, for removal in 0.43.0. Nothing calls it: discovery goes through
-     *     {@link AgentScanner}, and this was a copy of it that had to be fixed twice. Use
-     *     {@link AgentScanner#scanForAgents(String...)}.
-     */
-    @Deprecated(since = "0.40.0", forRemoval = true)
-    public Set<Class<? extends dev.agenor.core.Agent>> scanForAgents(String... packageNames) {
-        return new AgentScanner().scanForAgents(packageNames);
-    }
 }
