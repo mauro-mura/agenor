@@ -29,45 +29,17 @@ public class OpenAIProvider implements LLMProvider {
     private static final String DEFAULT_MODEL = "gpt-4o";
 
     /**
-     * The OpenAI models whose context window this provider knows, in the order
-     * {@link #getAvailableModels()} lists them. Any other id can still be named; it gets
-     * the fallback window unless one is registered with {@link ModelTokenLimits#register}.
+     * The context window of {@link #DEFAULT_MODEL}, registered so that a provider built with no
+     * model name gets a memory budget that fits it. Any other model gets
+     * {@link ModelTokenLimits#DEFAULT_LIMIT}, with a warning, until the application registers its
+     * window with {@link ModelTokenLimits#register}. The adapter keeps no catalogue of models: one
+     * goes stale the day the vendor ships a model it does not list, and through prefix matching a
+     * stale entry gives a newer model the wrong window without a warning.
      */
-    private static final Map<String, Integer> CONTEXT_WINDOWS;
+    private static final int DEFAULT_MODEL_CONTEXT_WINDOW = 128_000;
 
     static {
-        Map<String, Integer> windows = new LinkedHashMap<>();
-        // GPT-4.1 family (1M context)
-        windows.put("gpt-4.1",             1_000_000);
-        windows.put("gpt-4.1-mini",        1_000_000);
-        windows.put("gpt-4.1-nano",        1_000_000);
-        // o-series reasoning models
-        windows.put("o3",                    200_000);
-        windows.put("o4-mini",               200_000);
-        windows.put("o3-mini",               200_000);
-        windows.put("o1",                    200_000);
-        windows.put("o1-mini",               128_000);
-        windows.put("o1-preview",            128_000);
-        // GPT-4o family
-        windows.put("gpt-4o",                128_000);
-        windows.put("gpt-4o-mini",           128_000);
-        // GPT-4 Turbo
-        windows.put("gpt-4-turbo",           128_000);
-        windows.put("gpt-4-turbo-preview",   128_000);
-        windows.put("gpt-4-1106-preview",    128_000);
-        windows.put("gpt-4-0125-preview",    128_000);
-        // GPT-4 original
-        windows.put("gpt-4",                   8_192);
-        windows.put("gpt-4-0314",              8_192);
-        windows.put("gpt-4-0613",              8_192);
-        windows.put("gpt-4-32k",              32_768);
-        // GPT-3.5 (legacy)
-        windows.put("gpt-3.5-turbo",          16_385);
-        windows.put("gpt-3.5-turbo-16k",      16_385);
-        windows.put("gpt-3.5-turbo-1106",     16_385);
-        windows.put("gpt-3.5-turbo-0125",     16_385);
-        CONTEXT_WINDOWS = Collections.unmodifiableMap(windows);
-        CONTEXT_WINDOWS.forEach(ModelTokenLimits::register);
+        ModelTokenLimits.register(DEFAULT_MODEL, DEFAULT_MODEL_CONTEXT_WINDOW);
     }
 
     private OpenAIProvider(Builder builder) {
@@ -223,7 +195,7 @@ public class OpenAIProvider implements LLMProvider {
     @Override
     public CompletableFuture<List<String>> getAvailableModels() {
         return CompletableFuture.completedFuture(
-            List.copyOf(CONTEXT_WINDOWS.keySet())
+            List.of(DEFAULT_MODEL)
         );
     }
 

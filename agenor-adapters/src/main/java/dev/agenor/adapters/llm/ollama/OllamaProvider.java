@@ -29,63 +29,17 @@ public class OllamaProvider implements LLMProvider {
     private static final String DEFAULT_MODEL = "llama3.2";
 
     /**
-     * The Ollama models whose context window this provider knows, in the order
-     * {@link #getAvailableModels()} lists them. Any other id can still be named; it gets
-     * the fallback window unless one is registered with {@link ModelTokenLimits#register}.
+     * The context window of {@link #DEFAULT_MODEL}, registered so that a provider built with no
+     * model name gets a memory budget that fits it. Any other model gets
+     * {@link ModelTokenLimits#DEFAULT_LIMIT}, with a warning, until the application registers its
+     * window with {@link ModelTokenLimits#register}. The adapter keeps no catalogue of models: one
+     * goes stale the day the vendor ships a model it does not list, and through prefix matching a
+     * stale entry gives a newer model the wrong window without a warning.
      */
-    private static final Map<String, Integer> CONTEXT_WINDOWS;
+    private static final int DEFAULT_MODEL_CONTEXT_WINDOW = 128_000;
 
     static {
-        Map<String, Integer> windows = new LinkedHashMap<>();
-        // Llama 3.x (Meta)
-        windows.put("llama3.2",          128_000);
-        windows.put("llama3.1",          128_000);
-        windows.put("llama3",              8_192);
-        // Llama 2 (legacy)
-        windows.put("llama2",              4_096);
-        // Mistral / Mixtral
-        windows.put("mistral",            32_768);
-        windows.put("mixtral",            32_768);
-        windows.put("mistral-nemo",      128_000);
-        // Qwen 2.5 (Alibaba)
-        windows.put("qwen2.5",           128_000);
-        windows.put("qwen2.5-coder",     128_000);
-        // Gemma (Google)
-        windows.put("gemma3",              8_192);
-        windows.put("gemma2",              8_192);
-        windows.put("gemma",               8_192);
-        // Phi (Microsoft)
-        windows.put("phi4",               16_384);
-        windows.put("phi3",                4_096);
-        windows.put("phi3.5",              4_096);
-        // DeepSeek
-        windows.put("deepseek-r1",       128_000);
-        windows.put("deepseek-coder-v2", 128_000);
-        // Code-focused
-        windows.put("codellama",          16_384);
-        windows.put("codegemma",           8_192);
-        CONTEXT_WINDOWS = Collections.unmodifiableMap(windows);
-        CONTEXT_WINDOWS.forEach(ModelTokenLimits::register);
-        // Versioned tags share their family's context window; the combinations are open-ended,
-        // so only the common ones are registered and none is listed by getAvailableModels().
-        ModelTokenLimits.register("llama3.2:1b",    128_000);
-        ModelTokenLimits.register("llama3.2:3b",    128_000);
-        ModelTokenLimits.register("llama3.1:8b",    128_000);
-        ModelTokenLimits.register("llama3.1:70b",   128_000);
-        ModelTokenLimits.register("llama3.1:405b",  128_000);
-        ModelTokenLimits.register("llama3:8b",        8_192);
-        ModelTokenLimits.register("llama3:70b",       8_192);
-        ModelTokenLimits.register("llama2:7b",        4_096);
-        ModelTokenLimits.register("llama2:13b",       4_096);
-        ModelTokenLimits.register("llama2:70b",       4_096);
-        ModelTokenLimits.register("mistral:7b",      32_768);
-        ModelTokenLimits.register("mixtral:8x7b",    32_768);
-        ModelTokenLimits.register("mixtral:8x22b",   65_536);
-        ModelTokenLimits.register("qwen2.5:7b",     128_000);
-        ModelTokenLimits.register("qwen2.5:72b",    128_000);
-        ModelTokenLimits.register("codellama:7b",    16_384);
-        ModelTokenLimits.register("codellama:13b",   16_384);
-        ModelTokenLimits.register("codellama:34b",   16_384);
+        ModelTokenLimits.register(DEFAULT_MODEL, DEFAULT_MODEL_CONTEXT_WINDOW);
     }
 
     private OllamaProvider(Builder builder) {
@@ -232,10 +186,8 @@ public class OllamaProvider implements LLMProvider {
 
     @Override
     public CompletableFuture<List<String>> getAvailableModels() {
-        // Base family names only; a versioned tag can still be named freely via
-        // modelName(String) — this list is knowledge of context windows, not availability.
         return CompletableFuture.completedFuture(
-            List.copyOf(CONTEXT_WINDOWS.keySet())
+            List.of(DEFAULT_MODEL)
         );
     }
 

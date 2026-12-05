@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   amendment corrects both sentences and records why, with `NOTIFY`, a decision no node waits for
   is logged only at DEBUG. No decision changed.
 
+- **BREAKING: the adapters no longer ship a catalogue of model context windows.** Each registered
+  77 model ids in `ModelTokenLimits`, last refreshed months ago, and a name resolves by prefix, so
+  an old entry gave a newer model the wrong window without a warning: `gemma4:31b` got 8,192
+  tokens from `"gemma"`. Each adapter now registers its default model only, and the Spring Boot
+  starter its three defaults; `getAvailableModels()` returns the default model. Any other model
+  gets 4,096 tokens and the warning that names the fix.
+  Migration: register each model you use, once at startup:
+  `ModelTokenLimits.register("gpt-4.1", 1_000_000)`.
+
 ### Removed
 
 - **BREAKING: the ten deprecations scheduled for 0.43.0 are removed.** Each line names what

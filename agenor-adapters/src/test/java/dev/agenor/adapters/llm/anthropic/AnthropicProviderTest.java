@@ -459,16 +459,9 @@ class AnthropicProviderTest {
         }
 
         @Test
-        @DisplayName("should return available models")
-        void getAvailableModels_shouldContainCommonModels() throws Exception {
-            CompletableFuture<List<String>> modelsFuture = provider.getAvailableModels();
-            List<String> models = modelsFuture.get();
-
-            assertNotNull(models);
-            assertFalse(models.isEmpty());
-            assertTrue(models.contains("claude-3-5-sonnet-20241022"));
-            assertTrue(models.contains("claude-3-5-haiku-20241022"));
-            assertTrue(models.contains("claude-3-haiku-20240307"));
+        @DisplayName("lists only the default model: the adapter keeps no catalogue")
+        void getAvailableModels_shouldListOnlyTheDefault() throws Exception {
+            assertEquals(List.of("claude-sonnet-4-6"), provider.getAvailableModels().get());
         }
     }
 
@@ -568,7 +561,6 @@ class AnthropicProviderTest {
         void getAvailableModels_shouldNotBeEmpty() throws Exception {
             List<String> models = provider.getAvailableModels().get();
             assertFalse(models.isEmpty());
-            assertTrue(models.size() >= 3);
         }
     }
 
@@ -663,8 +655,13 @@ class AnthropicProviderTest {
         @Test
         @DisplayName("known context windows are registered with their size")
         void knownContextWindows_shouldHaveTheirSize() {
-            assertEquals(200_000, ModelTokenLimits.getLimit("claude-opus-4-6"));
-            assertEquals(100_000, ModelTokenLimits.getLimit("claude-2.0"));
+            assertEquals(200_000, ModelTokenLimits.getLimit("claude-sonnet-4-6"));
+        }
+
+        @Test
+        @DisplayName("no other model is registered by the adapter")
+        void otherModels_shouldNotBeRegistered() {
+            assertFalse(ModelTokenLimits.isKnown("claude-opus-4-6"));
         }
     }
 

@@ -578,22 +578,13 @@ class OpenAIProviderEdgeCaseTest {
         }
 
         @Test
-        @DisplayName("should include all expected models")
-        void getAvailableModels_shouldIncludeAllExpected() throws Exception {
+        @DisplayName("should list only the default model")
+        void getAvailableModels_shouldListOnlyTheDefault() throws Exception {
             OpenAIProvider provider = OpenAIProvider.builder()
                     .apiKey("test-key")
                     .build();
 
-            List<String> models = provider.getAvailableModels().get();
-            List<String> expectedModels = Arrays.asList(
-                    "gpt-4o",
-                    "gpt-4o-mini",
-                    "gpt-4-turbo",
-                    "gpt-4",
-                    "gpt-3.5-turbo"
-            );
-
-            assertTrue(models.containsAll(expectedModels));
+            assertEquals(List.of(provider.getDefaultModel()), provider.getAvailableModels().get());
         }
     }
 }

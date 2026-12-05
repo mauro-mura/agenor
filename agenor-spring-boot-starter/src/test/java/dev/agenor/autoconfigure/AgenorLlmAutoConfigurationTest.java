@@ -1,6 +1,7 @@
 package dev.agenor.autoconfigure;
 
 import dev.agenor.core.llm.LLMProvider;
+import dev.agenor.core.memory.llm.ModelTokenLimits;
 import dev.agenor.runtime.AgenorRuntime;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -146,6 +147,20 @@ class AgenorLlmAutoConfigurationTest {
     }
 
     // --- user override ---
+
+    @Test
+    void theStarterDefaultsHaveTheirContextWindowRegistered() {
+        // The adapters register only their own defaults, which are not the starter's for OpenAI
+        // and Anthropic; without these, a memory budget for them falls back to 4,096 tokens.
+        runner
+            .withPropertyValues("agenor.llm.provider=anthropic", "agenor.llm.api-key=sk-ant-test")
+            .run(ctx -> {
+                assertThat(ctx).hasSingleBean(LLMProvider.class);
+                assertThat(ModelTokenLimits.getLimit("gpt-4o-mini")).isEqualTo(128_000);
+                assertThat(ModelTokenLimits.getLimit("claude-haiku-4-5-20251001")).isEqualTo(200_000);
+                assertThat(ModelTokenLimits.getLimit("llama3.2")).isEqualTo(128_000);
+            });
+    }
 
     @Test
     void userLlmProviderBeanTakesPrecedenceOverAutoConfigured() {
