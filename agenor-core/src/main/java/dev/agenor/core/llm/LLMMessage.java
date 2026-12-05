@@ -145,7 +145,7 @@ public record LLMMessage(
      *
      * <p>This is the factory to use: the id lets a provider pair the result to its call — a
      * requirement Anthropic enforces server-side — and disambiguates two parallel calls to the
-     * same function, which {@link #function(String, String)} cannot.
+     * same function, which the function's name alone cannot.
      *
      * @param call the {@link FunctionCall} this message answers; its {@link FunctionCall#id()}
      *             and {@link FunctionCall#name()} are carried onto the message
@@ -156,24 +156,6 @@ public record LLMMessage(
     public static LLMMessage function(FunctionCall call, String result) {
         Objects.requireNonNull(call, "FunctionCall cannot be null");
         return new LLMMessage(Role.FUNCTION, result, call.name(), null, call.id());
-    }
-
-    /**
-     * Create a function result message, without the id of the call it answers.
-     *
-     * @param functionName the name of the function that was called
-     * @param result the function result (typically JSON)
-     * @return a new function message
-     * @deprecated since 0.36.0, for removal in 0.43.0. A result with no call id cannot be paired
-     *             to the call it answers — Anthropic rejects the request outright, OpenAI
-     *             accepts it as an ordinary user message instead of a tool result, and two
-     *             parallel calls to the same function are ambiguous by construction. Use
-     *             {@link #function(FunctionCall, String)}, which every caller that still has the
-     *             originating {@code FunctionCall} in scope can call instead.
-     */
-    @Deprecated(since = "0.36.0", forRemoval = true)
-    public static LLMMessage function(String functionName, String result) {
-        return new LLMMessage(Role.FUNCTION, result, functionName, null, null);
     }
 
     // ========================================================================

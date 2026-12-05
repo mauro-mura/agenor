@@ -2,7 +2,7 @@
 
 **Status**: Accepted  
 **Date**: 2026-05-17  
-**Last Modified**: 2026-08-19  
+**Last Modified**: 2026-12-05  
 **Authors**: Project Team  
 **References**: ADR-001 (Virtual Threads), ADR-002 (Interface-First Architecture),
 ADR-004 (Progressive Complexity), ADR-019 (OpenTelemetry Instrumentation),
@@ -478,3 +478,12 @@ beans are now `@DependsOnDatabaseInitialization`, so the application's Flyway al
 Agenor's baseline is chosen from its own marker tables, so it does not care what is already
 there. Both problems were found by building on 0.37.0 from outside, and confirmed against the
 0.38.0 snapshot.
+
+## Amendment — 2026-12-05: an old migration location is refused
+
+**Scope: the old-location fallback of the 2026-10-19 amendment.** Everything else stands.
+
+At `0.43.0` the fallback ends as scheduled, but not by being deleted. Deleting it would bring
+back the failure it existed for: Flyway resolves `db/migration/agenor-*` to nothing and creates
+no tables, with no error. A caller that still passes an old location now gets an
+`IllegalArgumentException` naming the new one, before anything migrates.

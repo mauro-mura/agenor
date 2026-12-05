@@ -178,23 +178,6 @@ class LLMResponseTest {
     }
 
     @Test
-    @SuppressWarnings("removal") // the deprecated helper itself
-    void shouldCheckIsComplete() {
-        // Given
-        var complete = LLMResponse.builder("id", "model")
-            .finishReason("stop")
-            .build();
-
-        var incomplete = LLMResponse.builder("id", "model")
-            .finishReason("length")
-            .build();
-
-        // Then
-        assertTrue(complete.isComplete());
-        assertFalse(incomplete.isComplete());
-    }
-
-    @Test
     void shouldConvertToMessageWithoutFunctionCalls() {
         // Given
         var response = LLMResponse.builder("id", "model")

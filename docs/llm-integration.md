@@ -491,16 +491,13 @@ earlier than necessary. `SimpleTokenEstimator` logs one warning per unrecognised
 first time it is asked for that model's context window, naming the `register` call that fixes
 it; register the real limit once and the warning does not repeat.
 
-Each provider's `Models` enum (`OpenAIProvider.Models`, `AnthropicProvider.Models`,
-`OllamaProvider.Models`) is **deprecated as of 0.36.0** for this reason: a public enum of model
-constants goes stale the day the vendor ships a model it does not list, and removing a retired
-constant is itself a breaking API change — so maintaining one at all works against ever shipping
-a release with no breaking change. Name a model by its string id
-(`LLMRequest.builder().model("gpt-5")`) instead of the enum constant; every request has honoured
-a per-request model since 0.35.0, and each provider's `getDefaultModel()` still names a sensible
-default when none is given. `getAvailableModels()` is not a live query against the provider's
-API — it returns the fixed list of models this adapter recognises a context window for, so a
-model missing from it can still be requested by name; it simply will not appear in that list.
+A model is named by its string id (`LLMRequest.builder().model("gpt-5")`), and each provider's
+`getDefaultModel()` names one when none is given. Up to 0.42.0 each provider also had a `Models`
+enum; it was removed in 0.43.0, because a public enum of model constants goes stale the day the
+vendor ships a model it does not list, and removing a retired constant breaks the API.
+`getAvailableModels()` is not a live query against the provider's API — it returns the fixed list
+of models this adapter registers a context window for, so a model missing from it can still be
+requested by name; it simply will not appear in that list.
 
 ### Injecting LLMMemoryManager into the runtime
 
@@ -611,13 +608,13 @@ boolean worthRetrying(Throwable t) {
 | `logRequests(boolean)` | `false` | Log request payload |
 | `logResponses(boolean)` | `false` | Log response payload |
 
-Name a model by its string id. The per-provider `Models` enums are deprecated for removal in `0.43.0`; see [ModelTokenLimits](#modeltokenlimits) for why, and for what `getAvailableModels()` does and does not return.
+Name a model by its string id; see [ModelTokenLimits](#modeltokenlimits) for what `getAvailableModels()` does and does not return.
 
 ### Anthropic builder options
 
 Same fields. Default model: `claude-sonnet-4-6`.
 
-Name a model by its string id. The per-provider `Models` enums are deprecated for removal in `0.43.0`; see [ModelTokenLimits](#modeltokenlimits) for why, and for what `getAvailableModels()` does and does not return.
+Name a model by its string id; see [ModelTokenLimits](#modeltokenlimits) for what `getAvailableModels()` does and does not return.
 
 ### Ollama builder options
 

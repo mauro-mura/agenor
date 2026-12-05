@@ -25,91 +25,67 @@ public class OllamaProvider implements LLMProvider {
     private final String modelName;
     private final String baseUrl;
 
+    /** The model a provider built without {@code modelName} uses. */
+    private static final String DEFAULT_MODEL = "llama3.2";
+
     /**
-     * Known Ollama model family/base names and their context window sizes.
-     *
-     * <p>Versioned tags ({@code ":8b"}, {@code ":70b"}) share the base context window and are
-     * registered separately, in this class's static initializer.
-     *
-     * @deprecated since 0.36.0, for removal in 0.43.0. A public enum of model constants goes
-     *             stale the day a new model lands in Ollama's library, and removing a retired
-     *             constant is itself a breaking change — so offering one at all works against
-     *             ever reaching a release with no breaking entry. Name a model by its string id
-     *             instead — any tag combination, not only the ones listed here — and
-     *             {@link #getDefaultModel()} still names a sensible default when none is given.
-     *             If the model needs a context window other than the fallback, register one
-     *             directly with {@link dev.agenor.core.memory.llm.ModelTokenLimits#register}.
+     * The Ollama models whose context window this provider knows, in the order
+     * {@link #getAvailableModels()} lists them. Any other id can still be named; it gets
+     * the fallback window unless one is registered with {@link ModelTokenLimits#register}.
      */
-    @Deprecated(since = "0.36.0", forRemoval = true)
-    public enum Models {
-        // Llama 3.x (Meta)
-        LLAMA_3_2     ("llama3.2",      128_000),
-        LLAMA_3_1     ("llama3.1",      128_000),
-        LLAMA_3       ("llama3",          8_192),
-        // Llama 2 (legacy)
-        LLAMA_2       ("llama2",          4_096),
-        // Mistral / Mixtral
-        MISTRAL       ("mistral",        32_768),
-        MIXTRAL       ("mixtral",        32_768),
-        MISTRAL_NEMO  ("mistral-nemo",  128_000),
-        // Qwen 2.5 (Alibaba)
-        QWEN_2_5      ("qwen2.5",       128_000),
-        QWEN_2_5_CODER("qwen2.5-coder", 128_000),
-        // Gemma (Google)
-        GEMMA_3       ("gemma3",          8_192),
-        GEMMA_2       ("gemma2",          8_192),
-        GEMMA         ("gemma",           8_192),
-        // Phi (Microsoft)
-        PHI_4         ("phi4",           16_384),
-        PHI_3         ("phi3",            4_096),
-        PHI_3_5       ("phi3.5",          4_096),
-        // DeepSeek
-        DEEPSEEK_R1        ("deepseek-r1",       128_000),
-        DEEPSEEK_CODER_V2  ("deepseek-coder-v2", 128_000),
-        // Code-focused
-        CODELLAMA     ("codellama",      16_384),
-        CODEGEMMA     ("codegemma",       8_192);
-
-        public final String id;
-        public final int contextWindow;
-
-        Models(String id, int contextWindow) {
-            this.id = id;
-            this.contextWindow = contextWindow;
-        }
-    }
+    private static final Map<String, Integer> CONTEXT_WINDOWS;
 
     static {
-        registerContextWindows();
-    }
-
-    // Annotations cannot sit on a static initializer block itself, hence the indirection.
-    @SuppressWarnings("deprecation") // the deprecated Models enum is this registration's own data
-    private static void registerContextWindows() {
-        // Register base model names from enum
-        Arrays.stream(Models.values())
-            .forEach(m -> ModelTokenLimits.register(m.id, m.contextWindow));
-
-        // Register versioned tags — same context window as the base family.
-        // These are not in the enum because the tag combinations are open-ended.
-        ModelTokenLimits.register("llama3.2:1b",    Models.LLAMA_3_2.contextWindow);
-        ModelTokenLimits.register("llama3.2:3b",    Models.LLAMA_3_2.contextWindow);
-        ModelTokenLimits.register("llama3.1:8b",    Models.LLAMA_3_1.contextWindow);
-        ModelTokenLimits.register("llama3.1:70b",   Models.LLAMA_3_1.contextWindow);
-        ModelTokenLimits.register("llama3.1:405b",  Models.LLAMA_3_1.contextWindow);
-        ModelTokenLimits.register("llama3:8b",      Models.LLAMA_3.contextWindow);
-        ModelTokenLimits.register("llama3:70b",     Models.LLAMA_3.contextWindow);
-        ModelTokenLimits.register("llama2:7b",      Models.LLAMA_2.contextWindow);
-        ModelTokenLimits.register("llama2:13b",     Models.LLAMA_2.contextWindow);
-        ModelTokenLimits.register("llama2:70b",     Models.LLAMA_2.contextWindow);
-        ModelTokenLimits.register("mistral:7b",     Models.MISTRAL.contextWindow);
-        ModelTokenLimits.register("mixtral:8x7b",   Models.MIXTRAL.contextWindow);
-        ModelTokenLimits.register("mixtral:8x22b",  65_536);
-        ModelTokenLimits.register("qwen2.5:7b",     Models.QWEN_2_5.contextWindow);
-        ModelTokenLimits.register("qwen2.5:72b",    Models.QWEN_2_5.contextWindow);
-        ModelTokenLimits.register("codellama:7b",   Models.CODELLAMA.contextWindow);
-        ModelTokenLimits.register("codellama:13b",  Models.CODELLAMA.contextWindow);
-        ModelTokenLimits.register("codellama:34b",  Models.CODELLAMA.contextWindow);
+        Map<String, Integer> windows = new LinkedHashMap<>();
+        // Llama 3.x (Meta)
+        windows.put("llama3.2",          128_000);
+        windows.put("llama3.1",          128_000);
+        windows.put("llama3",              8_192);
+        // Llama 2 (legacy)
+        windows.put("llama2",              4_096);
+        // Mistral / Mixtral
+        windows.put("mistral",            32_768);
+        windows.put("mixtral",            32_768);
+        windows.put("mistral-nemo",      128_000);
+        // Qwen 2.5 (Alibaba)
+        windows.put("qwen2.5",           128_000);
+        windows.put("qwen2.5-coder",     128_000);
+        // Gemma (Google)
+        windows.put("gemma3",              8_192);
+        windows.put("gemma2",              8_192);
+        windows.put("gemma",               8_192);
+        // Phi (Microsoft)
+        windows.put("phi4",               16_384);
+        windows.put("phi3",                4_096);
+        windows.put("phi3.5",              4_096);
+        // DeepSeek
+        windows.put("deepseek-r1",       128_000);
+        windows.put("deepseek-coder-v2", 128_000);
+        // Code-focused
+        windows.put("codellama",          16_384);
+        windows.put("codegemma",           8_192);
+        CONTEXT_WINDOWS = Collections.unmodifiableMap(windows);
+        CONTEXT_WINDOWS.forEach(ModelTokenLimits::register);
+        // Versioned tags share their family's context window; the combinations are open-ended,
+        // so only the common ones are registered and none is listed by getAvailableModels().
+        ModelTokenLimits.register("llama3.2:1b",    128_000);
+        ModelTokenLimits.register("llama3.2:3b",    128_000);
+        ModelTokenLimits.register("llama3.1:8b",    128_000);
+        ModelTokenLimits.register("llama3.1:70b",   128_000);
+        ModelTokenLimits.register("llama3.1:405b",  128_000);
+        ModelTokenLimits.register("llama3:8b",        8_192);
+        ModelTokenLimits.register("llama3:70b",       8_192);
+        ModelTokenLimits.register("llama2:7b",        4_096);
+        ModelTokenLimits.register("llama2:13b",       4_096);
+        ModelTokenLimits.register("llama2:70b",       4_096);
+        ModelTokenLimits.register("mistral:7b",      32_768);
+        ModelTokenLimits.register("mixtral:8x7b",    32_768);
+        ModelTokenLimits.register("mixtral:8x22b",   65_536);
+        ModelTokenLimits.register("qwen2.5:7b",     128_000);
+        ModelTokenLimits.register("qwen2.5:72b",    128_000);
+        ModelTokenLimits.register("codellama:7b",    16_384);
+        ModelTokenLimits.register("codellama:13b",   16_384);
+        ModelTokenLimits.register("codellama:34b",   16_384);
     }
 
     private OllamaProvider(Builder builder) {
@@ -255,12 +231,11 @@ public class OllamaProvider implements LLMProvider {
     }
 
     @Override
-    @SuppressWarnings("deprecation") // Models is this list's data source until 0.43.0 removes it
     public CompletableFuture<List<String>> getAvailableModels() {
         // Base family names only; a versioned tag can still be named freely via
         // modelName(String) — this list is knowledge of context windows, not availability.
         return CompletableFuture.completedFuture(
-            Arrays.stream(Models.values()).map(m -> m.id).toList()
+            List.copyOf(CONTEXT_WINDOWS.keySet())
         );
     }
 
@@ -282,8 +257,7 @@ public class OllamaProvider implements LLMProvider {
     }
 
     @Override
-    @SuppressWarnings("deprecation")
-    public String getDefaultModel() { return Models.LLAMA_3_2.id; }
+    public String getDefaultModel() { return DEFAULT_MODEL; }
 
     private List<ChatMessage> convertMessages(List<LLMMessage> messages) {
         return messages.stream()
@@ -336,7 +310,7 @@ public class OllamaProvider implements LLMProvider {
 
     public static class Builder {
         private String baseUrl = "http://localhost:11434";
-        private String modelName = Models.LLAMA_3_2.id;
+        private String modelName = DEFAULT_MODEL;
         private Double temperature;
         private Duration timeout = Duration.ofMinutes(5);
         private boolean logRequests = false;
@@ -347,17 +321,12 @@ public class OllamaProvider implements LLMProvider {
             return this;
         }
 
-        /** Set model by string ID — use for versioned tags (e.g. "llama3.2:70b"). */
+        /** The model, by its Ollama tag (e.g. {@code "qwen3:14b"}); default {@code "llama3.2"}. */
         public Builder modelName(String modelName) {
             this.modelName = modelName;
             return this;
         }
 
-        /** Set model by enum constant — preferred for base model names. */
-        public Builder modelName(Models model) {
-            this.modelName = model.id;
-            return this;
-        }
 
         public Builder temperature(double temperature) {
             this.temperature = temperature;

@@ -128,9 +128,9 @@ class FunctionCallRoundTripTest {
 
         @Test
         @DisplayName("a function result with no call id is rejected before it reaches the client")
-        @SuppressWarnings("deprecation") // exercising the deprecated overload's own failure mode
         void functionResultWithoutIdIsRejected() {
-            LLMMessage orphan = LLMMessage.function("get_weather", "{\"temperature\":22}");
+            LLMMessage orphan = LLMMessage.function(
+                    new FunctionCall(null, "get_weather", "{}"), "{\"temperature\":22}");
             LLMRequest request = LLMRequest.builder()
                     .addMessage(LLMMessage.user("What's the weather?"))
                     .addMessage(orphan)
@@ -207,9 +207,9 @@ class FunctionCallRoundTripTest {
 
         @Test
         @DisplayName("a function result with no call id is rejected before it reaches the client")
-        @SuppressWarnings("deprecation")
         void functionResultWithoutIdIsRejected() {
-            LLMMessage orphan = LLMMessage.function("get_weather", "{\"temperature\":22}");
+            LLMMessage orphan = LLMMessage.function(
+                    new FunctionCall(null, "get_weather", "{}"), "{\"temperature\":22}");
             LLMRequest request = LLMRequest.builder()
                     .addMessage(LLMMessage.user("What's the weather?"))
                     .addMessage(orphan)
@@ -340,11 +340,11 @@ class FunctionCallRoundTripTest {
 
         @Test
         @DisplayName("a function result with no call id is rejected before it reaches the client")
-        @SuppressWarnings("deprecation")
         void functionResultWithoutIdIsRejected() {
             LLMRequest request = LLMRequest.builder()
                     .addMessage(LLMMessage.user("What's the weather?"))
-                    .addMessage(LLMMessage.function("get_weather", "{\"temperature\":22}"))
+                    .addMessage(LLMMessage.function(
+                            new FunctionCall(null, "get_weather", "{}"), "{\"temperature\":22}"))
                     .build();
 
             CompletableFuture<LLMResponse> future = provider().chat(request);

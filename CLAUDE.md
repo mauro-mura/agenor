@@ -39,8 +39,10 @@ costs nothing to run and what it shows is part of what the lab teaches.
 `bash tools/preflight.sh`: it exits non-zero when a declared removal date has passed, was never
 declared, or when a `@Deprecated` carries no `forRemoval` at all. Each of those three has let dead
 surface survive releases it should not have. A removal date must name a release that can arrive.
-`grep -r "forRemoval = true" --include="*.java" */src/main` lists what is scheduled; every entry
-names `0.43.0`, so reopening at `0.43.0-SNAPSHOT` turns the check red until that release pays them.
+`grep -r "forRemoval = true" --include="*.java" */src/main` lists what is scheduled. It is empty
+since the ten removals dated `0.43.0` were paid on `main`, not at the release: the check compares
+the declared date with the version in build, so reopening at a version turns it red at once, and
+waiting for a release that no article needs would leave it red for months.
 
 `bash tools/api-census.sh` (it writes to stdout — redirect it) gives per-type verdicts. Three
 lessons from reading it, still true:
@@ -115,7 +117,7 @@ bash tools/preflight.sh
 
 **A2A Protocol**: `AgenorA2AAdapter` is a smart router for internal/external agent-to-agent messages; `AgenorA2AClient` handles HTTP/JSON-RPC calls to external agents; `AgenorAgentExecutor` turns an incoming A2A task into a request to an Agenor agent; `AgenorA2AServer` (0.39.0) wraps it with the rest of the SDK so an application serves the agent by mounting two endpoints in any HTTP server.
 
-**LLM Provider Factory**: Use `LLMProviderFactory` (builder pattern) in `agenor-adapters` to instantiate OpenAI, Anthropic, or Ollama providers. A model is named by its string id; the per-provider `Models` enums are deprecated for removal in 0.43.0 (see the census section above), and a context window the fallback does not cover is registered with `ModelTokenLimits.register`.
+**LLM Provider Factory**: Use `LLMProviderFactory` (builder pattern) in `agenor-adapters` to instantiate OpenAI, Anthropic, or Ollama providers. A model is named by its string id (the per-provider `Models` enums were removed in 0.43.0), and a context window the fallback does not cover is registered with `ModelTokenLimits.register`.
 
 ## Key Conventions
 

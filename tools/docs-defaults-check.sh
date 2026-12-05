@@ -10,7 +10,8 @@
 #
 # The allowed set is read from the Java, not written here:
 #
-#   - each adapter's getDefaultModel(), resolved through its Models enum to the id string;
+#   - each adapter's getDefaultModel(), resolved through the constant it returns to the id
+#     string (up to 0.42.0 that constant was a Models enum entry);
 #   - the Spring Boot starter's DEFAULT_*_MODEL constants. These differ from the adapters' on
 #     purpose (the starter has always defaulted to the smaller, cheaper model), so both sets are
 #     legitimate and a page may name either.
@@ -47,12 +48,12 @@ allowed = {}  # model id -> where it is defined
 
 for src in sorted(ADAPTERS.glob("*/*Provider.java")):
     text = src.read_text()
-    m = re.search(r"getDefaultModel\(\)\s*\{\s*return\s+Models\.(\w+)\.id;", text)
+    m = re.search(r"getDefaultModel\(\)\s*\{\s*return\s+(\w+);", text)
     if not m:
         continue
-    const = re.search(r"\b" + m.group(1) + r'\s*\(\s*"([^"]+)"', text)
+    const = re.search(r"\b" + m.group(1) + r'\s*=\s*"([^"]+)"', text)
     if not const:
-        sys.exit(f"{src}: getDefaultModel() names Models.{m.group(1)} but no such constant was found")
+        sys.exit(f"{src}: getDefaultModel() returns {m.group(1)} but no such string constant was found")
     allowed[const.group(1)] = f"{src.name} getDefaultModel()"
 
 for m in re.finditer(r'DEFAULT_\w+_MODEL\s*=\s*"([^"]+)"', STARTER.read_text()):

@@ -25,68 +25,49 @@ public class OpenAIProvider implements LLMProvider {
     private final OpenAiStreamingChatModel streamingModel;
     private final String modelName;
 
+    /** The model a provider built without {@code modelName} uses. */
+    private static final String DEFAULT_MODEL = "gpt-4o";
+
     /**
-     * Known OpenAI model identifiers and their context window sizes.
-     *
-     * @deprecated since 0.36.0, for removal in 0.43.0. A public enum of model constants goes
-     *             stale the day OpenAI ships a model it does not list, and removing a retired
-     *             constant is itself a breaking change — so offering one at all works against
-     *             ever reaching a release with no breaking entry. Name a model by its string id
-     *             instead; every request has honoured one since 0.35.0, and
-     *             {@link #getDefaultModel()} still names a sensible default when none is given.
-     *             If the model needs a context window other than the fallback, register one
-     *             directly with {@link dev.agenor.core.memory.llm.ModelTokenLimits#register}.
+     * The OpenAI models whose context window this provider knows, in the order
+     * {@link #getAvailableModels()} lists them. Any other id can still be named; it gets
+     * the fallback window unless one is registered with {@link ModelTokenLimits#register}.
      */
-    @Deprecated(since = "0.36.0", forRemoval = true)
-    public enum Models {
-        // GPT-4.1 family (1M context)
-        GPT_4_1             ("gpt-4.1",               1_000_000),
-        GPT_4_1_MINI        ("gpt-4.1-mini",          1_000_000),
-        GPT_4_1_NANO        ("gpt-4.1-nano",          1_000_000),
-        // o-series reasoning models
-        O3                  ("o3",                      200_000),
-        O4_MINI             ("o4-mini",                 200_000),
-        O3_MINI             ("o3-mini",                 200_000),
-        O1                  ("o1",                      200_000),
-        O1_MINI             ("o1-mini",                 128_000),
-        O1_PREVIEW          ("o1-preview",              128_000),
-        // GPT-4o family
-        GPT_4O              ("gpt-4o",                  128_000),
-        GPT_4O_MINI         ("gpt-4o-mini",             128_000),
-        // GPT-4 Turbo
-        GPT_4_TURBO         ("gpt-4-turbo",             128_000),
-        GPT_4_TURBO_PREVIEW ("gpt-4-turbo-preview",     128_000),
-        GPT_4_1106_PREVIEW  ("gpt-4-1106-preview",      128_000),
-        GPT_4_0125_PREVIEW  ("gpt-4-0125-preview",      128_000),
-        // GPT-4 original
-        GPT_4               ("gpt-4",                     8_192),
-        GPT_4_0314          ("gpt-4-0314",                8_192),
-        GPT_4_0613          ("gpt-4-0613",                8_192),
-        GPT_4_32K           ("gpt-4-32k",                32_768),
-        // GPT-3.5 (legacy)
-        GPT_3_5_TURBO       ("gpt-3.5-turbo",            16_385),
-        GPT_3_5_TURBO_16K   ("gpt-3.5-turbo-16k",        16_385),
-        GPT_3_5_TURBO_1106  ("gpt-3.5-turbo-1106",       16_385),
-        GPT_3_5_TURBO_0125  ("gpt-3.5-turbo-0125",       16_385);
-
-        public final String id;
-        public final int contextWindow;
-
-        Models(String id, int contextWindow) {
-            this.id = id;
-            this.contextWindow = contextWindow;
-        }
-    }
+    private static final Map<String, Integer> CONTEXT_WINDOWS;
 
     static {
-        registerContextWindows();
-    }
-
-    // Annotations cannot sit on a static initializer block itself, hence the indirection.
-    @SuppressWarnings("deprecation") // the deprecated Models enum is this registration's own data
-    private static void registerContextWindows() {
-        Arrays.stream(Models.values())
-            .forEach(m -> ModelTokenLimits.register(m.id, m.contextWindow));
+        Map<String, Integer> windows = new LinkedHashMap<>();
+        // GPT-4.1 family (1M context)
+        windows.put("gpt-4.1",             1_000_000);
+        windows.put("gpt-4.1-mini",        1_000_000);
+        windows.put("gpt-4.1-nano",        1_000_000);
+        // o-series reasoning models
+        windows.put("o3",                    200_000);
+        windows.put("o4-mini",               200_000);
+        windows.put("o3-mini",               200_000);
+        windows.put("o1",                    200_000);
+        windows.put("o1-mini",               128_000);
+        windows.put("o1-preview",            128_000);
+        // GPT-4o family
+        windows.put("gpt-4o",                128_000);
+        windows.put("gpt-4o-mini",           128_000);
+        // GPT-4 Turbo
+        windows.put("gpt-4-turbo",           128_000);
+        windows.put("gpt-4-turbo-preview",   128_000);
+        windows.put("gpt-4-1106-preview",    128_000);
+        windows.put("gpt-4-0125-preview",    128_000);
+        // GPT-4 original
+        windows.put("gpt-4",                   8_192);
+        windows.put("gpt-4-0314",              8_192);
+        windows.put("gpt-4-0613",              8_192);
+        windows.put("gpt-4-32k",              32_768);
+        // GPT-3.5 (legacy)
+        windows.put("gpt-3.5-turbo",          16_385);
+        windows.put("gpt-3.5-turbo-16k",      16_385);
+        windows.put("gpt-3.5-turbo-1106",     16_385);
+        windows.put("gpt-3.5-turbo-0125",     16_385);
+        CONTEXT_WINDOWS = Collections.unmodifiableMap(windows);
+        CONTEXT_WINDOWS.forEach(ModelTokenLimits::register);
     }
 
     private OpenAIProvider(Builder builder) {
@@ -240,10 +221,9 @@ public class OpenAIProvider implements LLMProvider {
     }
 
     @Override
-    @SuppressWarnings("deprecation") // Models is this list's data source until 0.43.0 removes it
     public CompletableFuture<List<String>> getAvailableModels() {
         return CompletableFuture.completedFuture(
-            Arrays.stream(Models.values()).map(m -> m.id).toList()
+            List.copyOf(CONTEXT_WINDOWS.keySet())
         );
     }
 
@@ -253,8 +233,7 @@ public class OpenAIProvider implements LLMProvider {
     }
 
     @Override
-    @SuppressWarnings("deprecation")
-    public String getDefaultModel() { return Models.GPT_4O.id; }
+    public String getDefaultModel() { return DEFAULT_MODEL; }
 
 
     // ========================================================================
@@ -310,7 +289,7 @@ public class OpenAIProvider implements LLMProvider {
     public static class Builder {
         private String apiKey;
         private String baseUrl;
-        private String modelName = Models.GPT_4O.id;
+        private String modelName = DEFAULT_MODEL;
         private Double temperature = 0.7;
         private Integer maxTokens = 2000;
         private Duration timeout = Duration.ofSeconds(60);
@@ -327,17 +306,12 @@ public class OpenAIProvider implements LLMProvider {
             return this;
         }
 
-        /** Set model by string ID (for custom/external models). */
+        /** The model, by the id OpenAI gives it (e.g. {@code "gpt-4.1"}); default {@code "gpt-4o"}. */
         public Builder modelName(String modelName) {
             this.modelName = modelName;
             return this;
         }
 
-        /** Set model by enum constant — preferred for known models. */
-        public Builder modelName(Models model) {
-            this.modelName = model.id;
-            return this;
-        }
 
         public Builder temperature(Double temperature) {
             this.temperature = temperature;

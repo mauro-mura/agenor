@@ -134,20 +134,6 @@ class StreamingChunkTest {
     }
 
     @Test
-    @SuppressWarnings("removal") // the deprecated helper itself
-    void shouldCheckIsComplete() {
-        // Given
-        var complete = StreamingChunk.of("id", "model", "Done", "stop", 10);
-        var notComplete = StreamingChunk.of("id", "model", "Text", "length", 5);
-        var noFinishReason = StreamingChunk.of("id", "model", "Text", null, 3);
-
-        // Then
-        assertTrue(complete.isComplete());
-        assertFalse(notComplete.isComplete());
-        assertFalse(noFinishReason.isComplete());
-    }
-
-    @Test
     void shouldCheckWasTruncated() {
         // Given
         var truncated = StreamingChunk.of("id", "model", "...", "length", 8);

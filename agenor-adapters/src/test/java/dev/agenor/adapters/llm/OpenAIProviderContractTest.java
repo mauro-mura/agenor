@@ -41,7 +41,7 @@ class OpenAIProviderContractTest extends LLMProviderContractTest {
 
     @Override
     protected String builtWithModel() {
-        return OpenAIProvider.Models.GPT_4O.id;
+        return "gpt-4o";
     }
 
     @Override

@@ -27,7 +27,6 @@ import dev.agenor.core.MessageHandler;
 import dev.agenor.core.mailbox.AgentMailbox;
 import dev.agenor.core.telemetry.AgenorTelemetry;
 import dev.agenor.core.mailbox.MailboxConfig;
-import dev.agenor.core.messaging.FilterableSubscriber;
 import dev.agenor.core.messaging.MessageDispatcher;
 import dev.agenor.core.memory.MemoryEntry;
 import dev.agenor.core.memory.MemoryQuery;
@@ -820,85 +819,6 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
         log.trace("Agent '{}' sending to '{}': {}", agentId, receiverAgentId, content);
 
         return messageDispatcher.sendTo(message);
-    }
-
-    /**
-     * Send a request to another agent and wait for response.
-     * Uses the request/response pattern with correlation ID.
-     *
-     * @param receiverAgentId the target agent ID
-     * @param content the request content
-     * @return CompletableFuture with the response message
-     * @deprecated since 0.42.0, for removal in 0.43.0. It works only on a dispatcher that is a
-     *     {@link FilterableSubscriber}, so on Redis it fails at once with
-     *     {@link UnsupportedOperationException}, and nothing outside its own test calls it. Use
-     *     {@code DialogueCapability.request(target, content, timeout)}, which runs on every
-     *     transport; the target answers from a {@code @DialogueHandler} instead of with
-     *     {@link #replyTo}.
-     */
-    @Deprecated(since = "0.42.0", forRemoval = true)
-    protected CompletableFuture<Message> requestFrom(String receiverAgentId, Object content) {
-        return requestFrom(receiverAgentId, content, 5000);
-    }
-
-    /**
-     * Send a request with custom timeout.
-     *
-     * @param receiverAgentId the target agent ID
-     * @param content the request content
-     * @param timeoutMillis timeout in milliseconds
-     * @return CompletableFuture with the response message
-     * @deprecated since 0.42.0, for removal in 0.43.0, for the same reason as
-     *     {@link #requestFrom(String, Object)}. Use
-     *     {@code DialogueCapability.request(target, content, Duration.ofMillis(timeoutMillis))}.
-     */
-    @Deprecated(since = "0.42.0", forRemoval = true)
-    protected CompletableFuture<Message> requestFrom(String receiverAgentId,
-                                                     Object content,
-                                                     long timeoutMillis) {
-        Message request = Message.builder()
-                .senderId(agentId)
-                .receiverId(receiverAgentId)
-                .content(content)
-                .build();
-
-        log.debug("Agent '{}' requesting from '{}' (timeout: {}ms)",
-                agentId, receiverAgentId, timeoutMillis);
-
-        var future = new java.util.concurrent.CompletableFuture<Message>();
-        String correlationId = request.id();
-
-        // Subscribe for the correlated reply
-        if (messageDispatcher instanceof FilterableSubscriber fs) {
-            var sub = fs.subscribeFiltered(
-                    msg -> correlationId.equals(msg.correlationId()),
-                    msg -> {
-                        future.complete(msg);
-                        return java.util.concurrent.CompletableFuture.completedFuture(null);
-                    });
-            future.orTimeout(timeoutMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
-                  .whenComplete((r, e) -> sub.unsubscribe());
-        } else {
-            future.completeExceptionally(
-                    new UnsupportedOperationException("requestFrom requires FilterableSubscriber"));
-            return future.whenComplete((r, e) ->
-                    log.warn("Request from '{}' to '{}' failed: {}",
-                            agentId, receiverAgentId, e != null ? e.getMessage() : "ok"));
-        }
-
-        messageDispatcher.sendTo(request).exceptionally(e -> {
-            future.completeExceptionally(e);
-            return null;
-        });
-
-        return future.whenComplete((response, error) -> {
-            if (error != null) {
-                log.warn("Request from '{}' to '{}' failed: {}",
-                        agentId, receiverAgentId, error.getMessage());
-            } else {
-                log.debug("Agent '{}' received response from '{}'", agentId, receiverAgentId);
-            }
-        });
     }
 
     /**

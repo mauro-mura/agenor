@@ -41,7 +41,7 @@ class AnthropicProviderContractTest extends LLMProviderContractTest {
 
     @Override
     protected String builtWithModel() {
-        return AnthropicProvider.Models.CLAUDE_SONNET_4_6.id;
+        return "claude-sonnet-4-6";
     }
 
     @Override

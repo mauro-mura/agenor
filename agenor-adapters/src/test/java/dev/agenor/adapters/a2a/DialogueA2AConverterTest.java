@@ -143,23 +143,6 @@ class DialogueA2AConverterTest {
     }
 
     @Test
-    @SuppressWarnings("removal") // the deprecated mapping itself
-    void shouldMapPerformativeToTaskState() {
-        assertThat(converter.mapPerformativeToTaskState(Performative.INFORM))
-            .isEqualTo(TaskState.COMPLETED);
-        assertThat(converter.mapPerformativeToTaskState(Performative.FAILURE))
-            .isEqualTo(TaskState.FAILED);
-        assertThat(converter.mapPerformativeToTaskState(Performative.CANCEL))
-            .isEqualTo(TaskState.CANCELED);
-        assertThat(converter.mapPerformativeToTaskState(Performative.AGREE))
-            .isEqualTo(TaskState.WORKING);
-        assertThat(converter.mapPerformativeToTaskState(Performative.REFUSE))
-            .isEqualTo(TaskState.FAILED);
-        assertThat(converter.mapPerformativeToTaskState(Performative.QUERY))
-            .isEqualTo(TaskState.INPUT_REQUIRED);
-    }
-
-    @Test
     void shouldHandleNullContent() {
         var msg = DialogueMessage.builder()
             .id("msg-1")
@@ -253,32 +236,6 @@ class DialogueA2AConverterTest {
         DialogueMessage msg = converter.fromTask(task, "local-agent");
 
         assertThat(msg.senderId()).isEqualTo("external-agent");
-    }
-
-    // -----------------------------------------------------------------------
-    // mapPerformativeToTaskState - default branch
-    // -----------------------------------------------------------------------
-
-    @Test
-    @SuppressWarnings("removal") // the deprecated mapping itself
-    void shouldMapRequestPerformativeToWorkingState() {
-        // REQUEST is not explicitly mapped → hits the default branch
-        var state = converter.mapPerformativeToTaskState(Performative.REQUEST);
-        assertThat(state).isEqualTo(TaskState.WORKING);
-    }
-
-    @Test
-    @SuppressWarnings("removal") // the deprecated mapping itself
-    void shouldMapProposePerformativeToWorkingState() {
-        var state = converter.mapPerformativeToTaskState(Performative.PROPOSE);
-        assertThat(state).isEqualTo(TaskState.WORKING);
-    }
-
-    @Test
-    @SuppressWarnings("removal") // the deprecated mapping itself
-    void shouldMapCfpPerformativeToWorkingState() {
-        var state = converter.mapPerformativeToTaskState(Performative.CFP);
-        assertThat(state).isEqualTo(TaskState.WORKING);
     }
 
     // -----------------------------------------------------------------------

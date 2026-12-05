@@ -61,20 +61,6 @@ class LLMMessageTest {
     }
 
     @Test
-    @DisplayName("Should create function result message")
-    @SuppressWarnings("deprecation") // exercising the deprecated overload itself
-    void testFunctionMessage() {
-        LLMMessage message = LLMMessage.function("get_weather",
-            "{\"temperature\": 22, \"condition\": \"sunny\"}");
-
-        assertEquals(LLMMessage.Role.FUNCTION, message.role());
-        assertEquals("{\"temperature\": 22, \"condition\": \"sunny\"}", message.content());
-        assertEquals("get_weather", message.name());
-        assertNull(message.functionCallId());
-        assertTrue(message.isFunction());
-    }
-
-    @Test
     @DisplayName("Should create function result message paired to its call")
     void testFunctionMessagePairedToCall() {
         FunctionCall call = FunctionCall.of("get_weather", "{\"location\": \"Paris\"}");

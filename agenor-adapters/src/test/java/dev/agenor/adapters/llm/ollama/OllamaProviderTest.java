@@ -481,61 +481,31 @@ class OllamaProviderTest {
         }
 
         @Test
-        @DisplayName("all enum entries must be registered in ModelTokenLimits")
-        void allEnumEntries_shouldBeRegistered() {
-            Arrays.stream(OllamaProvider.Models.values()).forEach(m ->
-                assertTrue(ModelTokenLimits.hasModel(m.id),
-                    m.name() + " (" + m.id + ") missing from ModelTokenLimits"));
+        @DisplayName("every listed model must be registered in ModelTokenLimits")
+        void listedModels_shouldBeRegistered() throws Exception {
+            List<String> models = OllamaProvider.builder().build().getAvailableModels().get(5, TimeUnit.SECONDS);
+            assertFalse(models.isEmpty());
+            models.forEach(id ->
+                assertTrue(ModelTokenLimits.hasModel(id), id + " missing from ModelTokenLimits"));
         }
 
         @Test
-        @DisplayName("all enum context windows must match ModelTokenLimits")
-        void allEnumEntries_contextWindowShouldMatch() {
-            Arrays.stream(OllamaProvider.Models.values()).forEach(m ->
-                assertEquals(m.contextWindow, ModelTokenLimits.getLimit(m.id),
-                    "Wrong context window for " + m.name()));
+        @DisplayName("getDefaultModel() must be a listed model")
+        void defaultModel_shouldBeListed() throws Exception {
+            OllamaProvider provider = OllamaProvider.builder().build();
+            assertTrue(provider.getAvailableModels().get(5, TimeUnit.SECONDS)
+                    .contains(provider.getDefaultModel()),
+                "Default model '" + provider.getDefaultModel() + "' is not listed");
         }
 
         @Test
-        @DisplayName("versioned tags must be registered with correct context window")
-        void versionedTags_shouldBeRegistered() {
-            // Tags inherit their base model's context window
-            assertEquals(OllamaProvider.Models.LLAMA_3_2.contextWindow,
-                ModelTokenLimits.getLimit("llama3.2:3b"));
-            assertEquals(OllamaProvider.Models.LLAMA_3_1.contextWindow,
-                ModelTokenLimits.getLimit("llama3.1:70b"));
-            assertEquals(OllamaProvider.Models.CODELLAMA.contextWindow,
-                ModelTokenLimits.getLimit("codellama:34b"));
+        @DisplayName("known context windows are registered with their size")
+        void knownContextWindows_shouldHaveTheirSize() {
+            assertEquals(128_000, ModelTokenLimits.getLimit("llama3.2"));
+            assertEquals(128_000, ModelTokenLimits.getLimit("llama3.2:3b"));
+            assertEquals(128_000, ModelTokenLimits.getLimit("llama3.1:70b"));
+            assertEquals(16_384, ModelTokenLimits.getLimit("codellama:34b"));
             assertEquals(65_536, ModelTokenLimits.getLimit("mixtral:8x22b"));
-        }
-
-        @Test
-        @DisplayName("getAvailableModels() must equal enum base IDs")
-        void getAvailableModels_shouldEqualEnumIds() throws Exception {
-            OllamaProvider provider = OllamaProvider.builder().build();
-            List<String> models = provider.getAvailableModels().get(5, TimeUnit.SECONDS);
-            List<String> enumIds = Arrays.stream(OllamaProvider.Models.values())
-                .map(m -> m.id).toList();
-            assertEquals(enumIds.size(), models.size());
-            assertTrue(models.containsAll(enumIds));
-        }
-
-        @Test
-        @DisplayName("getDefaultModel() must be a known enum entry")
-        void defaultModel_shouldBeInEnum() {
-            OllamaProvider provider = OllamaProvider.builder().build();
-            String defaultModel = provider.getDefaultModel();
-            assertTrue(
-                Arrays.stream(OllamaProvider.Models.values()).anyMatch(m -> m.id.equals(defaultModel)),
-                "Default model '" + defaultModel + "' not found in Models enum");
-        }
-
-        @Test
-        @DisplayName("builder modelName(enum) should resolve to enum id")
-        void builderModelNameEnum_shouldResolveToId() {
-            // spot-check known values
-            assertEquals("llama3.2", OllamaProvider.Models.LLAMA_3_2.id);
-            assertEquals(128_000,    OllamaProvider.Models.LLAMA_3_2.contextWindow);
         }
 
         @Test
