@@ -15,6 +15,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   amendment corrects both sentences and records why, with `NOTIFY`, a decision no node waits for
   is logged only at DEBUG. No decision changed.
 
+### Removed
+
+- **BREAKING: the ten deprecations scheduled for 0.43.0 are removed.** Each line names what
+  replaces it:
+  - `OpenAIProvider.Models`, `AnthropicProvider.Models`, `OllamaProvider.Models`, and the
+    builders' `modelName(Models)`: the model's string id, `modelName("gpt-4.1")`. The context
+    windows they carried are still registered, and `getAvailableModels()` lists the same ids.
+  - `LLMMessage.function(String, String)`: `LLMMessage.function(FunctionCall, String)`.
+  - `LLMResponse.isComplete()` and `StreamingChunk.isComplete()`: `"stop".equals(finishReason())`.
+  - `DialogueA2AConverter.mapPerformativeToTaskState`: nothing; an `AgentExecutor` ends a task
+    through `TaskUpdater`, as `AgenorAgentExecutor` does.
+  - `AgentFactory.scanForAgents`: `AgentScanner.scanForAgents`.
+  - Both `BaseAgent.requestFrom`: `DialogueCapability.request(target, content, timeout)`, answered
+    from a `@DialogueHandler`. It runs on Redis, where `requestFrom` failed at once.
+
+  Migration: replace each with what its line names, as each deprecation note in 0.42.0 said.
+
+- **BREAKING: a Flyway location from 0.37.0 or earlier is refused.** Since 0.38.0,
+  `classpath:db/migration/agenor-directory` and `classpath:db/migration/agenor-hitl` were moved
+  to `db/agenor/` with a warning. They now throw `IllegalArgumentException` naming the new
+  location, rather than migrating from a path Flyway would resolve to nothing, creating no tables.
+  Migration: pass `classpath:db/agenor/directory` and `classpath:db/agenor/hitl`.
+
 ### Fixed
 
 - **`autoDiscovery: false` turns package scanning off, as documented.** The runtime scanned

@@ -135,7 +135,7 @@ import dev.agenor.core.llm.LLMProvider;
 // OpenAI
 LLMProvider openai = LLMProviderFactory.openai()
     .apiKey(System.getenv("OPENAI_API_KEY"))
-    .modelName(OpenAIProvider.Models.GPT_4_1)  // preferred — default: GPT_4O
+    .modelName("gpt-4.1")  // default: "gpt-4o"
     .temperature(0.7)
     .maxTokens(2000)
     .timeout(Duration.ofSeconds(60))
@@ -144,7 +144,7 @@ LLMProvider openai = LLMProviderFactory.openai()
 // Anthropic
 LLMProvider anthropic = LLMProviderFactory.anthropic()
     .apiKey(System.getenv("ANTHROPIC_API_KEY"))
-    .modelName(AnthropicProvider.Models.CLAUDE_SONNET_4_6)  // preferred — default: CLAUDE_SONNET_4_6
+    .modelName("claude-sonnet-4-6")  // the default
     .temperature(0.7)
     .maxTokens(4096)
     .build();
@@ -152,7 +152,7 @@ LLMProvider anthropic = LLMProviderFactory.anthropic()
 // Ollama (local, no API key)
 LLMProvider ollama = LLMProviderFactory.ollama()
     .baseUrl("http://localhost:11434")  // default
-    .modelName(OllamaProvider.Models.LLAMA_3_2)  // preferred — default: LLAMA_3_2
+    .modelName("qwen3:14b")  // any Ollama tag — default: "llama3.2"
     .timeout(Duration.ofMinutes(2))
     .build();
 ```
@@ -167,19 +167,21 @@ LLMProvider ollama = LLMProviderFactory.ollama()
 
 ### Provider capabilities
 
-| Provider | Streaming | Function calling | Available models |
-|----------|-----------|-----------------|-----------------|
-| `OpenAIProvider` | ✅ | ✅ | GPT-4.1 family, o-series (o3, o4-mini), GPT-4o family, GPT-4 Turbo, GPT-4, GPT-3.5 — see `OpenAIProvider.Models` |
-| `AnthropicProvider` | ✅ | ✅ | Claude 4.x family, Claude 3.7/3.5/3 — see `AnthropicProvider.Models` |
-| `OllamaProvider` | ✅ | ❌ | Llama, Mistral, Qwen, Gemma, Phi, DeepSeek and more — see `OllamaProvider.Models` |
+| Provider | Streaming | Function calling |
+|----------|-----------|-----------------|
+| `OpenAIProvider` | ✅ | ✅ |
+| `AnthropicProvider` | ✅ | ✅ |
+| `OllamaProvider` | ✅ | ✅ when the model supports tools |
+
+Any model the vendor serves can be named by its id. `getAvailableModels()` lists only the ones
+whose context window the adapter registers, not what the vendor offers.
 
 ### Builder options (all providers)
 
 | Method | Default | Description |
 |--------|---------|-------------|
 | `apiKey(String)` | — | API key (required for OpenAI/Anthropic) |
-| `modelName(String)` | see above | Model identifier (string form, for custom/external models) |
-| `modelName(Models)` | — | **Preferred** — type-safe enum constant (e.g. `OpenAIProvider.Models.GPT_4_1`) |
+| `modelName(String)` | see above | The model's id, as the vendor names it |
 | `baseUrl(String)` | provider default | Custom endpoint or Ollama server URL |
 | `temperature(Double)` | `0.7` | Sampling temperature (0.0–2.0) |
 | `maxTokens(Integer)` | `2000` (OpenAI/Ollama), `4096` (Anthropic) | Max output tokens |
