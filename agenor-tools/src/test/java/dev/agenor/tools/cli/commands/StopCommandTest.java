@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import picocli.CommandLine.ExitCode;
+
 class StopCommandTest {
 
     private StopCommand command;
@@ -23,10 +25,11 @@ class StopCommandTest {
     private ObjectMapper mapper = new ObjectMapper();
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         command = spy(new StopCommand());
         command.apiUrl = "http://localhost:8080";
         command.verbose = false;
+        setField("agentId", "test-agent");
 
         originalOut = System.out;
         originalErr = System.err;
@@ -45,85 +48,41 @@ class StopCommandTest {
     @Test
     void shouldStopAgentSuccessfully() throws Exception {
         // Given
-        String json = """
-            {
-                "success": true,
-                "message": "Agent stopped"
-            }
-            """;
-        JsonNode response = mapper.readTree(json);
-
-        var agentField = StopCommand.class.getDeclaredField("agentId");
-        agentField.setAccessible(true);
-        agentField.set(command, "test-agent");
-
-        var forceField = StopCommand.class.getDeclaredField("force");
-        forceField.setAccessible(true);
-        forceField.set(command, false);
-
+        JsonNode response = mapper.readTree("{\"success\":true,\"message\":\"Agent stopped\"}");
         doReturn(response).when(command).apiPost("/api/agents/test-agent/stop");
 
         // When
-        command.run();
+        int code = command.call();
 
         // Then
-        String output = outContent.toString();
-        assertTrue(output.contains("Agent 'test-agent' stopped successfully"));
+        assertEquals(ExitCode.OK, code);
+        assertTrue(outContent.toString().contains("Agent 'test-agent' stopped successfully"));
     }
 
     @Test
-    void shouldStopAgentWithForceFlag() throws Exception {
+    void shouldCallTheStopEndpointWithoutParameters() throws Exception {
         // Given
-        String json = """
-            {
-                "success": true
-            }
-            """;
-        JsonNode response = mapper.readTree(json);
-
-        var agentField = StopCommand.class.getDeclaredField("agentId");
-        agentField.setAccessible(true);
-        agentField.set(command, "test-agent");
-
-        var forceField = StopCommand.class.getDeclaredField("force");
-        forceField.setAccessible(true);
-        forceField.set(command, true);
-
-        doReturn(response).when(command).apiPost("/api/agents/test-agent/stop?force=true");
+        doReturn(mapper.readTree("{\"success\":true}"))
+            .when(command).apiPost("/api/agents/test-agent/stop");
 
         // When
-        command.run();
+        command.call();
 
         // Then
-        String output = outContent.toString();
-        assertTrue(output.contains("Agent 'test-agent' stopped successfully"));
+        verify(command).apiPost("/api/agents/test-agent/stop");
     }
 
     @Test
     void shouldHandleStopFailure() throws Exception {
         // Given
-        String json = """
-            {
-                "success": false,
-                "message": "Agent not running"
-            }
-            """;
-        JsonNode response = mapper.readTree(json);
-
-        var agentField = StopCommand.class.getDeclaredField("agentId");
-        agentField.setAccessible(true);
-        agentField.set(command, "test-agent");
-
-        var forceField = StopCommand.class.getDeclaredField("force");
-        forceField.setAccessible(true);
-        forceField.set(command, false);
-
+        JsonNode response = mapper.readTree("{\"success\":false,\"message\":\"Agent not running\"}");
         doReturn(response).when(command).apiPost("/api/agents/test-agent/stop");
 
         // When
-        command.run();
+        int code = command.call();
 
         // Then
+        assertEquals(ExitCode.SOFTWARE, code);
         String output = errContent.toString();
         assertTrue(output.contains("Failed to stop agent"));
         assertTrue(output.contains("Agent not running"));
@@ -132,21 +91,14 @@ class StopCommandTest {
     @Test
     void shouldHandleApiException() throws Exception {
         // Given
-        var agentField = StopCommand.class.getDeclaredField("agentId");
-        agentField.setAccessible(true);
-        agentField.set(command, "test-agent");
-
-        var forceField = StopCommand.class.getDeclaredField("force");
-        forceField.setAccessible(true);
-        forceField.set(command, false);
-
         doThrow(new RuntimeException("Network error"))
             .when(command).apiPost("/api/agents/test-agent/stop");
 
         // When
-        command.run();
+        int code = command.call();
 
         // Then
+        assertEquals(ExitCode.SOFTWARE, code);
         String output = errContent.toString();
         assertTrue(output.contains("Failed to stop agent"));
         assertTrue(output.contains("Network error"));
@@ -156,95 +108,42 @@ class StopCommandTest {
     void shouldPrintStackTraceWhenVerbose() throws Exception {
         // Given
         command.verbose = true;
-
-        var agentField = StopCommand.class.getDeclaredField("agentId");
-        agentField.setAccessible(true);
-        agentField.set(command, "test-agent");
-
-        var forceField = StopCommand.class.getDeclaredField("force");
-        forceField.setAccessible(true);
-        forceField.set(command, false);
-
         doThrow(new RuntimeException("API error"))
             .when(command).apiPost("/api/agents/test-agent/stop");
 
         // When
-        command.run();
+        int code = command.call();
 
         // Then
-        String output = errContent.toString();
-        assertTrue(output.contains("Failed to stop agent"));
+        assertEquals(ExitCode.SOFTWARE, code);
+        assertTrue(errContent.toString().contains("Failed to stop agent"));
     }
 
     @Test
     void shouldHandleMissingSuccessField() throws Exception {
         // Given
-        String json = "{}";
-        JsonNode response = mapper.readTree(json);
-
-        var agentField = StopCommand.class.getDeclaredField("agentId");
-        agentField.setAccessible(true);
-        agentField.set(command, "test-agent");
-
-        var forceField = StopCommand.class.getDeclaredField("force");
-        forceField.setAccessible(true);
-        forceField.set(command, false);
-
-        doReturn(response).when(command).apiPost("/api/agents/test-agent/stop");
+        doReturn(mapper.readTree("{}")).when(command).apiPost("/api/agents/test-agent/stop");
 
         // When
-        command.run();
+        int code = command.call();
 
         // Then
-        String output = errContent.toString();
-        assertTrue(output.contains("Failed to stop agent"));
-    }
-
-    @Test
-    void shouldCallForceEndpointWhenForceFlagSet() throws Exception {
-    	// Given
-        setField("agentId", "agent-1");
-        setField("force", true);
-        doReturn(mapper.readTree("{\"success\":true}"))
-            .when(command).apiPost("/api/agents/agent-1/stop?force=true");
-
-        // When
-        command.run();
-
-        // Then
-        verify(command).apiPost("/api/agents/agent-1/stop?force=true");
-    }
-
-    @Test
-    void shouldCallPlainEndpointWhenForceFlagNotSet() throws Exception {
-        // Given
-    	setField("agentId", "agent-1");
-        setField("force", false);
-        doReturn(mapper.readTree("{\"success\":true}"))
-            .when(command).apiPost("/api/agents/agent-1/stop");
-
-        // When
-        command.run();
-
-        // Then
-        verify(command).apiPost("/api/agents/agent-1/stop");
+        assertEquals(ExitCode.SOFTWARE, code);
+        assertTrue(errContent.toString().contains("Failed to stop agent"));
     }
 
     @Test
     void shouldHandleMissingMessageFieldOnFailure() throws Exception {
-    	// Given
-        JsonNode response = mapper.readTree("{\"success\":false}");
-
-        setField("agentId", "test-agent");
-        setField("force", false);
-        doReturn(response).when(command).apiPost("/api/agents/test-agent/stop");
+        // Given
+        doReturn(mapper.readTree("{\"success\":false}"))
+            .when(command).apiPost("/api/agents/test-agent/stop");
 
         // When
-        command.run();
+        int code = command.call();
 
         // Then
-        String output = errContent.toString();
-        assertTrue(output.contains("Unknown error"));
+        assertEquals(ExitCode.SOFTWARE, code);
+        assertTrue(errContent.toString().contains("Unknown error"));
     }
 
     // helper

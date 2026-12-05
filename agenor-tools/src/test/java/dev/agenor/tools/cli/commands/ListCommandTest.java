@@ -71,7 +71,7 @@ class ListCommandTest {
         field.set(command, "table");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -105,7 +105,7 @@ class ListCommandTest {
         field.set(command, "json");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -121,7 +121,7 @@ class ListCommandTest {
         doReturn(response).when(command).apiGet("/api/agents");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -136,7 +136,7 @@ class ListCommandTest {
         doReturn(response).when(command).apiGet("/api/agents");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -150,7 +150,7 @@ class ListCommandTest {
             .when(command).apiGet("/api/agents");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -166,7 +166,7 @@ class ListCommandTest {
             .when(command).apiGet("/api/agents");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -181,7 +181,7 @@ class ListCommandTest {
         doReturn(mapper.readTree(json)).when(command).apiGet("/api/agents");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         // Should not crash – either prints "No agents" or an empty table
@@ -202,7 +202,7 @@ class ListCommandTest {
         doReturn(mapper.readTree(json)).when(command).apiGet("/api/agents");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -223,7 +223,7 @@ class ListCommandTest {
         doReturn(mapper.readTree(json)).when(command).apiGet("/api/agents");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         assertTrue(outContent.toString().contains("3 agent(s)"));

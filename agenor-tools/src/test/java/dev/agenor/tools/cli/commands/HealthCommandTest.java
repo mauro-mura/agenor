@@ -78,9 +78,10 @@ class HealthCommandTest {
         field.set(command, false);
 
         // When
-        command.run();
+        int code = command.call();
 
         // Then
+        assertEquals(0, code);
         String output = outContent.toString();
         assertTrue(output.contains("Status:"));
         assertTrue(output.contains("UP"));
@@ -116,9 +117,10 @@ class HealthCommandTest {
         doReturn(statsResponse).when(command).apiGet("/api/stats");
 
         // When
-        command.run();
+        int code = command.call();
 
-        // Then
+        // Then: a DOWN runtime fails the check, so a script can use it as a probe
+        assertEquals(1, code);
         String output = outContent.toString();
         assertTrue(output.contains("DOWN"));
         String errOutput = errContent.toString();
@@ -156,7 +158,7 @@ class HealthCommandTest {
         doReturn(statsResponse).when(command).apiGet("/api/stats");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -171,7 +173,7 @@ class HealthCommandTest {
             .when(command).apiGet("/api/health");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -187,7 +189,7 @@ class HealthCommandTest {
             .when(command).apiGet("/api/health");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -221,7 +223,7 @@ class HealthCommandTest {
         doReturn(statsResponse).when(command).apiGet("/api/stats");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -260,7 +262,7 @@ class HealthCommandTest {
         doReturn(statsResponse).when(command).apiGet("/api/stats");
 
         // When
-        command.run();
+        command.call();
 
         // Then - should not crash with division by zero
         String output = outContent.toString();
@@ -274,7 +276,7 @@ class HealthCommandTest {
         setWatch(true);
         setInterval(1);
 
-        Thread t = new Thread(command::run);
+        Thread t = new Thread(command::call);
         t.setDaemon(true);
         t.start();
         Thread.sleep(300L);
@@ -293,7 +295,7 @@ class HealthCommandTest {
         setWatch(true);
         setInterval(1);
 
-        Thread t = new Thread(command::run);
+        Thread t = new Thread(command::call);
         t.setDaemon(true);
         t.start();
         Thread.sleep(400L);

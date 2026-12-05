@@ -1,14 +1,14 @@
 package dev.agenor.tools.cli.commands;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Parameters;
-import picocli.CommandLine.Option;
 
 /**
  * Stop an agent.
  *
- * <p>Usage: {@code agenor stop <AGENT_ID> [--force]}
+ * <p>Usage: {@code agenor stop <AGENT_ID>}
  */
 @Command(
     name = "stop",
@@ -19,32 +19,25 @@ public class StopCommand extends BaseCommand {
     @Parameters(index = "0", description = "Agent ID to stop")
     private String agentId;
 
-    @Option(names = {"--force", "-f"},
-            description = "Force stop (skip graceful shutdown)")
-    private boolean force;
-
     @Override
-    public void run() {
+    public Integer call() {
         try {
-            String endpoint = "/api/agents/" + agentId + "/stop";
-            if (force) {
-                endpoint += "?force=true";
-            }
-
-            JsonNode result = apiPost(endpoint);
+            JsonNode result = apiPost("/api/agents/" + agentId + "/stop");
 
             boolean success = result.path("success").asBoolean(false);
             if (success) {
                 printSuccess("Agent '" + agentId + "' stopped successfully");
-            } else {
-                String message = result.path("message").asText("Unknown error");
-                printError("Failed to stop agent: " + message);
+                return CommandLine.ExitCode.OK;
             }
+            String message = result.path("message").asText("Unknown error");
+            printError("Failed to stop agent: " + message);
+            return CommandLine.ExitCode.SOFTWARE;
         } catch (Exception e) {
             printError("Failed to stop agent: " + e.getMessage());
             if (isVerbose()) {
                 e.printStackTrace();
             }
+            return CommandLine.ExitCode.SOFTWARE;
         }
     }
 }

@@ -47,7 +47,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   location, rather than migrating from a path Flyway would resolve to nothing, creating no tables.
   Migration: pass `classpath:db/agenor/directory` and `classpath:db/agenor/hitl`.
 
+- **BREAKING: `agenor config` and `agenor stop --force` are removed.** `config` validated an
+  `agenor.yaml` that nothing in the framework reads, by checking that it contained `agenor:`;
+  `--force` sent a parameter the console never read. picocli now rejects both with exit code 2.
+  Migration: drop them from scripts; configure the runtime in code or through the Spring Boot
+  starter.
+
 ### Fixed
+
+- **BREAKING: a CLI command that fails exits 1.** Every command but `watch` printed `Error:` and
+  exited 0, so a script could not tell a failure from a success, and `watch` called
+  `System.exit(1)` from inside the command. `agenor health` also exits 1 when the runtime is not
+  `UP`. `BaseCommand` is a `Callable<Integer>` instead of a `Runnable`.
+  Migration: a command built on `BaseCommand` implements `call()` and returns its exit code.
 
 - **`autoDiscovery: false` turns package scanning off, as documented.** The runtime scanned
   whenever packages were listed and never read the flag, which only fed a startup warning:

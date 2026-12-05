@@ -1,6 +1,7 @@
 package dev.agenor.tools.cli.commands;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
@@ -8,6 +9,9 @@ import picocli.CommandLine.Option;
  * Check runtime health.
  *
  * <p>Usage: {@code agenor health [--watch]}
+ *
+ * <p>A single check exits non-zero when the runtime is not {@code UP}, so a script can use it as
+ * a probe; {@code --watch} runs until interrupted and exits zero.
  */
 @Command(
     name = "health",
@@ -25,22 +29,23 @@ public class HealthCommand extends BaseCommand {
     private int interval;
 
     @Override
-    public void run() {
+    public Integer call() {
         try {
             if (watch) {
                 watchHealth();
-            } else {
-                checkHealth();
+                return CommandLine.ExitCode.OK;
             }
+            return checkHealth() ? CommandLine.ExitCode.OK : CommandLine.ExitCode.SOFTWARE;
         } catch (Exception e) {
             printError("Health check failed: " + e.getMessage());
             if (isVerbose()) {
                 e.printStackTrace();
             }
+            return CommandLine.ExitCode.SOFTWARE;
         }
     }
 
-    private void checkHealth() throws Exception {
+    private boolean checkHealth() throws Exception {
     	 JsonNode healthResp = apiGet("/api/health");
          JsonNode statsResp = apiGet("/api/stats");
          JsonNode health = extractData(healthResp);
@@ -90,6 +95,7 @@ public class HealthCommand extends BaseCommand {
         } else {
             printError("Runtime is unhealthy");
         }
+        return isUp;
     }
 
     private void watchHealth() throws Exception {

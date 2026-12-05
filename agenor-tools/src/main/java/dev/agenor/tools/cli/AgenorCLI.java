@@ -20,7 +20,6 @@ import picocli.CommandLine.Command;
         StartCommand.class,
         StopCommand.class,
         LogsCommand.class,
-        ConfigCommand.class,
         HealthCommand.class,
         WatchCommand.class
     }

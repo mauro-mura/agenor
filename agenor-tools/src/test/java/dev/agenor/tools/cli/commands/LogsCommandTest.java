@@ -76,7 +76,7 @@ class LogsCommandTest {
         doReturn(response).when(command).apiGet(anyString());
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -111,7 +111,7 @@ class LogsCommandTest {
         doReturn(response).when(command).apiGet(anyString());
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -146,7 +146,7 @@ class LogsCommandTest {
         doReturn(response).when(command).apiGet(anyString());
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -166,7 +166,7 @@ class LogsCommandTest {
         doReturn(response).when(command).apiGet(anyString());
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -184,7 +184,7 @@ class LogsCommandTest {
                 .when(command).apiGet(anyString());
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -204,7 +204,7 @@ class LogsCommandTest {
                 .when(command).apiGet(anyString());
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -239,7 +239,7 @@ class LogsCommandTest {
         doReturn(response).when(command).apiGet(anyString());
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -274,7 +274,7 @@ class LogsCommandTest {
         doReturn(response).when(command).apiGet(contains("limit=10"));
 
         // When
-        command.run();
+        command.call();
 
         // Then - verify API was called with the correct limit
         verify(command).apiGet(contains("limit=10"));
@@ -287,7 +287,7 @@ class LogsCommandTest {
         setLines(50);
         doReturn(mapper.readTree("{\"data\":[]}")).when(command).apiGet(anyString());
 
-        command.run();
+        command.call();
 
         verify(command).apiGet(argThat(url -> !url.contains("senderId")));
     }
@@ -299,7 +299,7 @@ class LogsCommandTest {
         setLines(50);
         doReturn(mapper.readTree("{\"data\":[]}")).when(command).apiGet(anyString());
 
-        command.run();
+        command.call();
 
         verify(command).apiGet(argThat(url -> !url.contains("topicPattern")));
     }
@@ -313,7 +313,7 @@ class LogsCommandTest {
         setLines(20);
         doReturn(mapper.readTree("{\"data\":[]}")).when(command).apiGet(anyString());
 
-        command.run();
+        command.call();
 
         verify(command).apiGet(argThat(url ->
             url.contains("limit=20") &&
@@ -329,7 +329,7 @@ class LogsCommandTest {
         // Point to unreachable port to trigger WebSocket connect failure
         command.apiUrl = "http://localhost:19998";
 
-        Thread t = new Thread(command::run);
+        Thread t = new Thread(command::call);
         t.setDaemon(true);
         t.start();
         t.join(4000L);

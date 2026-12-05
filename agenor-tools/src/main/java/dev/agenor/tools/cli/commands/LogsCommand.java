@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
@@ -41,18 +42,19 @@ public class LogsCommand extends BaseCommand {
     private String topicPattern;
 
     @Override
-    public void run() {
+    public Integer call() {
         try {
             if (follow) {
-                streamLogs();
-            } else {
-                showRecentLogs();
+                return streamLogs();
             }
+            showRecentLogs();
+            return CommandLine.ExitCode.OK;
         } catch (Exception e) {
             printError("Failed to get logs: " + e.getMessage());
             if (isVerbose()) {
                 e.printStackTrace();
             }
+            return CommandLine.ExitCode.SOFTWARE;
         }
     }
 
@@ -84,7 +86,7 @@ public class LogsCommand extends BaseCommand {
         }
     }
 
-    private void streamLogs() throws Exception {
+    private int streamLogs() throws Exception {
         // Build WebSocket URL from API URL
         // apiUrl = "http://localhost:8080" -> wsUrl = "ws://localhost:8080/ws"
         String baseUrl = getApiUrl();
@@ -179,7 +181,7 @@ public class LogsCommand extends BaseCommand {
             // Wait for connection to be established
             if (!connectedLatch.await(5, TimeUnit.SECONDS)) {
                 System.err.println("✗ Connection timeout");
-                return;
+                return CommandLine.ExitCode.SOFTWARE;
             }
 
             // Setup shutdown hook
@@ -191,12 +193,14 @@ public class LogsCommand extends BaseCommand {
 
             // Wait until closed
             closedLatch.await();
+            return CommandLine.ExitCode.OK;
 
         } catch (Exception e) {
             System.err.println("✗ Failed to connect: " + e.getMessage());
             if (isVerbose()) {
                 e.printStackTrace();
             }
+            return CommandLine.ExitCode.SOFTWARE;
         }
     }
 

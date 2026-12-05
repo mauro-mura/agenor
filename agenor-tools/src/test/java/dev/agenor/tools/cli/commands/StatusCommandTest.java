@@ -72,7 +72,7 @@ class StatusCommandTest {
         field.set(command, null);
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -114,7 +114,7 @@ class StatusCommandTest {
         field.set(command, "agent-1");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -151,7 +151,7 @@ class StatusCommandTest {
         doReturn(healthResponse).when(command).apiGet("/api/health");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -184,7 +184,7 @@ class StatusCommandTest {
         doReturn(healthResponse).when(command).apiGet("/api/health");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -217,7 +217,7 @@ class StatusCommandTest {
         doReturn(healthResponse).when(command).apiGet("/api/health");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -250,7 +250,7 @@ class StatusCommandTest {
         doReturn(healthResponse).when(command).apiGet("/api/health");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -264,7 +264,7 @@ class StatusCommandTest {
                 .when(command).apiGet(anyString());
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -279,7 +279,7 @@ class StatusCommandTest {
                 .when(command).apiGet(anyString());
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -307,7 +307,7 @@ class StatusCommandTest {
         field.set(command, "agent-1");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -336,7 +336,7 @@ class StatusCommandTest {
         field.set(command, "agent-1");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -350,7 +350,7 @@ class StatusCommandTest {
         stubHealth("{\"data\":{\"status\":\"UP\"}}");
         setAgentId(null);
 
-        command.run();
+        command.call();
 
         assertTrue(outContent.toString().contains("2m"));
     }
@@ -362,7 +362,7 @@ class StatusCommandTest {
         stubHealth("{\"data\":{\"status\":\"UP\"}}");
         setAgentId(null);
 
-        command.run();
+        command.call();
 
         assertTrue(outContent.toString().contains("h"));
     }
@@ -374,7 +374,7 @@ class StatusCommandTest {
         stubHealth("{\"data\":{\"status\":\"UP\"}}");
         setAgentId(null);
 
-        command.run();
+        command.call();
 
         assertTrue(outContent.toString().contains("d"));
     }
@@ -385,7 +385,7 @@ class StatusCommandTest {
         stubHealth("{\"data\":{\"status\":\"DOWN\"}}");
         setAgentId(null);
 
-        command.run();
+        command.call();
 
         assertTrue(outContent.toString().contains("Agenor Runtime Status"));
     }
@@ -396,7 +396,7 @@ class StatusCommandTest {
         stubHealth("{\"data\":{\"status\":\"UP\"}}");
         setAgentId(null);
 
-        command.run();
+        command.call();
 
         String out = outContent.toString();
         assertTrue(out.contains("4 total") && out.contains("2 running"),
@@ -409,7 +409,7 @@ class StatusCommandTest {
         stubHealth("{\"data\":{\"status\":\"UP\"}}");
         setAgentId(null);
 
-        command.run();
+        command.call();
 
         assertTrue(outContent.toString().contains("Memory:"));
     }
@@ -424,7 +424,7 @@ class StatusCommandTest {
         doReturn(mapper.readTree(agentJson)).when(command).apiGet("/api/agents/a1");
         setAgentId("a1");
 
-        command.run();
+        command.call();
 
         String out = outContent.toString();
         assertTrue(out.contains("RUNNING"));

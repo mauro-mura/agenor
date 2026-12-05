@@ -86,43 +86,53 @@ class AgenorCLITest {
         assertNotEquals(0, code);
     }
 
+    // Port 1 refuses the connection, so these do not depend on what runs on 8080
+    private static final String NO_SERVER = "--url=http://127.0.0.1:1";
+
     @Test
-    @DisplayName("execute list subcommand is recognized (exits non-zero without server)")
-    void shouldRecognizeListSubcommand() {
+    @DisplayName("list exits 1 when the console cannot be reached")
+    void shouldExitOneWhenListFails() {
         int code = new CommandLine(new AgenorCLI())
                 .setCaseInsensitiveEnumValuesAllowed(true)
-                .execute("list");
-        // list tries to connect to server - will fail, but picocli exits with 1 (not usage error)
-        // The subcommand itself is recognized (exit != 2 which is picocli's usage error code)
-        assertNotEquals(2, code);
+                .execute("list", NO_SERVER);
+        assertEquals(1, code);
+        assertTrue(errContent.toString().contains("Failed to list agents"));
     }
 
     @Test
-    @DisplayName("execute status subcommand is recognized")
-    void shouldRecognizeStatusSubcommand() {
+    @DisplayName("status exits 1 when the console cannot be reached")
+    void shouldExitOneWhenStatusFails() {
         int code = new CommandLine(new AgenorCLI())
                 .setCaseInsensitiveEnumValuesAllowed(true)
-                .execute("status");
-        assertNotEquals(2, code);
+                .execute("status", NO_SERVER);
+        assertEquals(1, code);
     }
 
     @Test
-    @DisplayName("execute health subcommand is recognized")
-    void shouldRecognizeHealthSubcommand() {
+    @DisplayName("health exits 1 when the console cannot be reached")
+    void shouldExitOneWhenHealthFails() {
         int code = new CommandLine(new AgenorCLI())
                 .setCaseInsensitiveEnumValuesAllowed(true)
-                .execute("health");
-        assertNotEquals(2, code);
+                .execute("health", NO_SERVER);
+        assertEquals(1, code);
     }
 
     @Test
-    @DisplayName("execute config subcommand is recognized")
-    void shouldRecognizeConfigSubcommand() {
+    @DisplayName("config is not a command: nothing in the framework reads a config file")
+    void shouldRejectConfigSubcommand() {
         int code = new CommandLine(new AgenorCLI())
                 .setCaseInsensitiveEnumValuesAllowed(true)
                 .execute("config");
-        // config show with no server should print default config info, not usage error
-        assertNotEquals(2, code);
+        assertEquals(2, code);
+    }
+
+    @Test
+    @DisplayName("stop rejects --force: the console has no forced stop")
+    void shouldRejectForceOnStop() {
+        int code = new CommandLine(new AgenorCLI())
+                .setCaseInsensitiveEnumValuesAllowed(true)
+                .execute("stop", "agent-1", "--force");
+        assertEquals(2, code);
     }
 
     @Test

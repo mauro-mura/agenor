@@ -5,17 +5,23 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.concurrent.Callable;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.agenor.tools.cli.output.TableFormatter;
+import picocli.CommandLine;
 import picocli.CommandLine.Option;
 
 /**
  * Base command providing common API client functionality.
+ *
+ * <p>A command returns its exit code: {@link CommandLine.ExitCode#OK} when it did what was
+ * asked, {@link CommandLine.ExitCode#SOFTWARE} when it printed an error, so that a script can
+ * tell the two apart.
  */
-public abstract class BaseCommand implements Runnable {
+public abstract class BaseCommand implements Callable<Integer> {
 
     @Option(names = {"-u", "--url"},
             description = "API base URL",

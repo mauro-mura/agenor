@@ -2,6 +2,7 @@ package dev.agenor.tools.cli.commands;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
@@ -10,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
@@ -26,7 +28,7 @@ import java.util.concurrent.CountDownLatch;
     name = "watch",
     description = "Watch real-time events from Agenor console"
 )
-public class WatchCommand implements Runnable {
+public class WatchCommand implements Callable<Integer> {
 
     @Option(names = {"-h", "--host"}, description = "Console host", defaultValue = "localhost")
     private String host;
@@ -44,7 +46,7 @@ public class WatchCommand implements Runnable {
     private final CountDownLatch latch = new CountDownLatch(1);
 
     @Override
-    public void run() {
+    public Integer call() {
         String wsUrl = String.format("ws://%s:%d/ws", host, port);
 
         if (!quiet) {
@@ -65,10 +67,11 @@ public class WatchCommand implements Runnable {
             // Wait until interrupted
             latch.await();
             ws.sendClose(WebSocket.NORMAL_CLOSURE, "bye").join();
+            return CommandLine.ExitCode.OK;
 
         } catch (Exception e) {
             System.err.println("Error: " + e.getMessage());
-            System.exit(1);
+            return CommandLine.ExitCode.SOFTWARE;
         }
     }
 

@@ -26,8 +26,8 @@ class BaseCommandTest {
     // Concrete implementation for testing
     static class TestCommand extends BaseCommand {
         @Override
-        public void run() {
-            // Test implementation
+        public Integer call() {
+            return 0;
         }
     }
 

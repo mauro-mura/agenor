@@ -1,6 +1,7 @@
 package dev.agenor.tools.cli.commands;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Parameters;
 
@@ -20,18 +21,20 @@ public class StatusCommand extends BaseCommand {
     private String agentId;
 
     @Override
-    public void run() {
+    public Integer call() {
         try {
             if (agentId == null || agentId.isEmpty()) {
                 showRuntimeStatus();
             } else {
                 showAgentStatus(agentId);
             }
+            return CommandLine.ExitCode.OK;
         } catch (Exception e) {
             printError("Failed to get status: " + e.getMessage());
             if (isVerbose()) {
                 e.printStackTrace();
             }
+            return CommandLine.ExitCode.SOFTWARE;
         }
     }
 

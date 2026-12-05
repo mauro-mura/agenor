@@ -60,7 +60,7 @@ class StartCommandTest {
         doReturn(response).when(command).apiPost("/api/agents/test-agent/start");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = outContent.toString();
@@ -85,7 +85,7 @@ class StartCommandTest {
         doReturn(response).when(command).apiPost("/api/agents/unknown-agent/start");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -104,7 +104,7 @@ class StartCommandTest {
             .when(command).apiPost("/api/agents/test-agent/start");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -124,7 +124,7 @@ class StartCommandTest {
             .when(command).apiPost("/api/agents/test-agent/start");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -148,7 +148,7 @@ class StartCommandTest {
         doReturn(response).when(command).apiPost("/api/agents/test-agent/start");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -172,7 +172,7 @@ class StartCommandTest {
         doReturn(response).when(command).apiPost("/api/agents/test-agent/start");
 
         // When
-        command.run();
+        command.call();
 
         // Then
         String output = errContent.toString();
@@ -186,7 +186,7 @@ class StartCommandTest {
         doReturn(mapper.readTree("{\"success\":true}"))
             .when(command).apiPost("/api/agents/my-agent/start");
 
-        command.run();
+        command.call();
 
         assertTrue(outContent.toString().contains("my-agent"));
     }
