@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Abstract contract test: the directory and the HITL queue migrated into one database, with each
@@ -130,14 +131,19 @@ public abstract class SharedDatabaseMigrationContractTest {
     }
 
     @Test
-    @DisplayName("a location from 0.37.0 still creates both schemas, from where they are now")
-    void oldLocationsStillMigrate() {
-        // Given callers that still pass the locations used up to 0.37.0, under db/migration
-        new DirectorySchemaManager(dataSource, "classpath:db/migration/agenor-directory").migrate();
-        new HitlSchemaManager(dataSource, "classpath:db/migration/agenor-hitl").migrate();
-
-        // Then the tables exist: no location that resolves to nothing, and no silent no-op
-        assertSchemasExist();
+    @DisplayName("a location from 0.37.0 is refused before anything migrates")
+    void oldLocationsRefused() {
+        // Given callers that still pass the locations used up to 0.37.0, under db/migration,
+        // Then each fails at once: no location that resolves to nothing, and no silent no-op
+        assertThatThrownBy(() -> new DirectorySchemaManager(dataSource,
+                "classpath:db/migration/agenor-directory").migrate())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("classpath:db/agenor/directory");
+        assertThatThrownBy(() -> new HitlSchemaManager(dataSource,
+                "classpath:db/migration/agenor-hitl").migrate())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("classpath:db/agenor/hitl");
+        assertThat(tableExists("agenor_agents")).isFalse();
     }
 
     // -------------------------------------------------------------------------
