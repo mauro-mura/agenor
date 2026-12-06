@@ -10,7 +10,8 @@ out how agent systems, classic and LLM-based, are built and how they behave (see
 that explains what an example does not, or the code an experiment needs are all welcome. A feature
 that nothing being built needs yet is not, however useful it may become; open an issue saying
 what you are building instead. The version stays `0.x` (ADR-025 §D3), so a change may break a
-public type, provided the CHANGELOG marks it.
+public type, provided the CHANGELOG marks it. [When new surface opens](#when-new-surface-opens)
+says where that rule stops.
 
 ## 🌟 Getting Started
 
@@ -45,6 +46,33 @@ mvn clean install
 - Configure code style (see `.editorconfig`)
 
 ## 🎯 How to Contribute
+
+### When new surface opens
+
+A feature waits until something being built needs it: an experiment, an example, an article. The
+rule has two edges that are easy to misread, one on each side.
+
+**A workaround is a need.** An experiment or an example that writes, in its own code, something
+the framework is about (a loop that executes tool calls, a cache that drops redelivered dialogue
+messages, a store shared across processes) has met a need, even though it got by without the
+framework. Getting by is how a need stays invisible: the one example that used embeddings once
+reimplemented them outside the framework, and the type built for it looked unused. So record the
+workaround as an issue that names what was being built and the code written outside the
+framework. The second such issue for the same concept opens the surface. The first already does
+when that code is what the article's reader would study, so that the article would teach the
+workaround instead of the concept.
+
+An example written to justify a feature is not a trigger. It counts only if it teaches a concept
+that the learning path in [`agenor-examples/README.md`](agenor-examples/README.md) would carry
+anyway.
+
+**The rule bounds public surface, nothing else.** It does not gate:
+
+- a defect fix, including one for a behaviour the documentation currently warns about: the
+  warning records the defect, and does not turn its fix into a feature request;
+- an internal change that adds no public type or member, such as making time controllable inside
+  a class so that a test can drive it;
+- tests, and the checks in `tools/`.
 
 ### Types of Contributions
 
