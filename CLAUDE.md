@@ -15,7 +15,12 @@ tag, one concept at a time. Four rules:
 1. **Code serves an experiment or fixes a defect.** New surface is opened by something being built
    that needs it — an experiment, an example, an article — never by an analysis noticing it is
    absent. Supervision is the standing case: no restart policy, no backoff, no escalation, and it
-   stays that way until an experiment needs one.
+   stays that way until an experiment needs one. CONTRIBUTING § When new surface opens states
+   the rule's two edges. A workaround is a need: code an experiment or example writes outside the
+   framework for something the framework is about goes on record as an issue, and the second one
+   for the same concept opens the surface. And the rule bounds public surface only: defect fixes
+   (including behaviour the docs warn about), internal changes that add no public member, tests
+   and `tools/` are not gated by it.
 2. **Write for the other transport.** Behaviour verified only against
    `InMemoryMessageDispatcher` is not verified. This defect class has occurred four times; the
    fourth (`f2a3527`) lost on Redis what the in-memory dispatcher dead-lettered.
