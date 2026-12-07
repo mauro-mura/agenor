@@ -98,8 +98,8 @@ public final class LLMSupport {
      * client library can honour — LangChain4j has no multiple-completions parameter to set it
      * on — and {@link LLMRequest#additionalParameters()}, which has no generic equivalent below
      * {@link ChatRequest.Builder}; each adapter maps it through its own provider-specific escape
-     * hatch where one exists (OpenAI's {@code customParameters}) rather than pretending one
-     * generic mapping covers all three.
+     * hatch where one exists (OpenAI's {@code customParameters}, Ollama's typed options) rather
+     * than pretending one generic mapping covers all three.
      *
      * @param builder the request being built for the client
      * @param request the request as the caller specified it

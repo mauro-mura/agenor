@@ -35,9 +35,9 @@ import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
  * Pins the seven {@link LLMRequest} fields no bundled adapter used to read (0.36.0):
  * {@code topP}, {@code stop}, {@code presencePenalty}, {@code frequencyPenalty} and
  * {@code functionCall} now reach the client on all three adapters; {@code additionalParameters}
- * reaches OpenAI's own {@code customParameters}, the one provider-specific escape hatch a
- * bundled adapter exposes for it. {@code n} and a named-function {@code functionCall} are
- * deliberately left unmapped — see {@link LLMRequest#n()} and {@link LLMRequest#functionCall()}.
+ * reaches OpenAI's own {@code customParameters}, and since 0.43.0 Ollama's typed options, which
+ * {@code OllamaWireParametersTest} pins on the wire. {@code n} and a named-function
+ * {@code functionCall} are deliberately left unmapped — see {@link LLMRequest#n()} and {@link LLMRequest#functionCall()}.
  *
  * <p>Modelled on {@link ModelResolutionTest}: assertions run against the {@link ChatRequest} the
  * provider hands the client.

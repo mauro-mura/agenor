@@ -625,11 +625,49 @@ Name a model by its string id; see [ModelTokenLimits](#modeltokenlimits) for wha
 |--------|---------|-------------|
 | `baseUrl(String)` | `http://localhost:11434` | Ollama server URL |
 | `modelName(String)` | `"llama3.2"` | Local model name |
-| `temperature(Double)` | `0.7` | |
+| `temperature(Double)` | unset | Left unset, the model's own default applies, which differs from model to model. Set it when results must be compared |
 | `timeout(Duration)` | `5m` | Longer for large local models |
 | `logRequests/logResponses` | `false` | |
 
 No API key required. Streaming is supported.
+
+#### Ollama options through `additionalParameters`
+
+The options the common request shape does not name travel in `LLMRequest.additionalParameters`,
+under Ollama's own key names, so a value read in Ollama's documentation is written unchanged:
+
+```java
+LLMRequest request = LLMRequest.builder()
+    .userMessage(prompt)
+    .temperature(0.0)
+    .additionalParameters(Map.of(
+        "num_ctx", 16_384,   // context window for this request
+        "seed", 42,          // repeatable sampling
+        "think", false))     // a thinking model answers without reasoning first
+    .build();
+```
+
+| Key | Type | What it does |
+|-----|------|--------------|
+| `num_ctx` | integer | The context window Ollama allocates for the request |
+| `seed` | integer | Sampling seed |
+| `think` | boolean | Turns a thinking model's reasoning on or off |
+| `keep_alive` | integer, seconds | How long the model stays loaded afterwards |
+| `top_k`, `repeat_last_n` | integer | Sampling options |
+| `repeat_penalty`, `min_p` | number | Sampling options |
+
+A value of the wrong type fails the request with an `LLMException` naming the key. Any other key
+is left out, with one warning per key: LangChain4j's Ollama client takes each option through a
+typed setter and has no pass-through map, so only these keys can reach Ollama. Up to 0.42.0 the
+whole map was dropped without a warning.
+
+**`num_ctx` is not `ModelTokenLimits`.** Registering a window in
+[ModelTokenLimits](#modeltokenlimits) sizes Agenor's memory budget; it does not tell Ollama to
+allocate that window. Without `num_ctx`, Ollama uses its server default, and a prompt longer than
+that is truncated from the start with no error returned to the client. When a prompt can grow, as
+a conversation history does, set `num_ctx` to at least the limit registered for the model, and
+compare `LLMResponse.usage().promptTokens()` with it: a count stuck at the window is the sign of
+truncation.
 
 ---
 

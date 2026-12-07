@@ -47,10 +47,11 @@ import java.util.Objects;
  * @param stop optional list of stop sequences
  * @param presencePenalty presence penalty (-2.0 to 2.0)
  * @param frequencyPenalty frequency penalty (-2.0 to 2.0)
- * @param additionalParameters provider-specific extra parameters, honoured only where the
- *        provider exposes a generic escape hatch for them — OpenAI's adapter maps this onto its
- *        {@code customParameters}; Anthropic's and Ollama's client libraries have no equivalent,
- *        so it is silently unused there
+ * @param additionalParameters provider-specific extra parameters. OpenAI's adapter passes the
+ *        whole map through its {@code customParameters}; Ollama's maps the options its client
+ *        takes by Ollama's own key names ({@code num_ctx}, {@code seed}, {@code think} and a few
+ *        more, listed on {@code OllamaProvider}), fails on a wrong type and warns once per
+ *        unknown key; Anthropic's client has no pass-through map, so it is silently unused there
  *
  * @since 0.3.0
  */
@@ -346,8 +347,7 @@ public record LLMRequest(
         /**
          * Set additional provider-specific parameters.
          *
-         * <p>Honoured only where the provider exposes a generic escape hatch for them — see
-         * {@link LLMRequest#additionalParameters()}.
+         * <p>Which keys each provider honours: see {@link LLMRequest#additionalParameters()}.
          *
          * @param additionalParameters map of additional parameters
          * @return this builder

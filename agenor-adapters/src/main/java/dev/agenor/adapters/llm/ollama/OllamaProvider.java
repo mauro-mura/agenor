@@ -18,6 +18,19 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+/**
+ * {@link LLMProvider} for a local or remote Ollama server, through LangChain4j's Ollama client.
+ *
+ * <p>The options the common request shape does not name travel in
+ * {@link LLMRequest#additionalParameters()}, under Ollama's own key names: {@code num_ctx},
+ * {@code seed}, {@code think}, {@code keep_alive}, {@code top_k}, {@code repeat_last_n},
+ * {@code repeat_penalty} and {@code min_p}. A value of the wrong type fails the request; any other
+ * key is left out with one warning. Without {@code num_ctx} Ollama uses its server default and
+ * truncates a longer prompt without telling the client; registering the model in
+ * {@link ModelTokenLimits} sizes Agenor's memory budget, not Ollama's window.
+ *
+ * <p>Left unset, {@code temperature} is the model's own default.
+ */
 public class OllamaProvider implements LLMProvider {
 
     private final OllamaChatModel chatModel;
@@ -87,6 +100,7 @@ public class OllamaProvider implements LLMProvider {
                     requestBuilder.maxOutputTokens(request.maxTokens());
                 }
                 LLMSupport.applyCommonParameters(requestBuilder, request);
+                OllamaRequestParameters.apply(requestBuilder, request.additionalParameters());
 
                 ChatResponse response = chatModel.chat(requestBuilder.build());
 
@@ -134,6 +148,7 @@ public class OllamaProvider implements LLMProvider {
                 requestBuilder.maxOutputTokens(request.maxTokens());
             }
             LLMSupport.applyCommonParameters(requestBuilder, request);
+            OllamaRequestParameters.apply(requestBuilder, request.additionalParameters());
 
             streamingModel.chat(requestBuilder.build(), new StreamingChatResponseHandler() {
                 @Override
