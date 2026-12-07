@@ -189,10 +189,17 @@ Consequences worth planning for:
   goes to the old stream, which nobody reads. The sender has already had its success: there is no
   error and no dead letter. If a node's mail should survive a restart, fix its `nodeId` — with the
   starter, `agenor.messaging.redis.node-id`.
-- **Waiting mail does not expire.** A message has no deadline, and a timeout exists only on the
-  caller's side. A `request` that has already failed with a `TimeoutException` still runs when
-  its node comes back, with whatever that costs. A handler for which that matters can compare
-  the message's `timestamp()` with its own clock before starting.
+- **A request waiting past its sender's timeout is dead-lettered, not run.** Since 0.43.0 a
+  `request`, `query` or call for proposals sent with a timeout carries its deadline
+  (`DialogueMessage.DEADLINE_HEADER`), as does the A2A executor's `REQUEST`. When the node comes
+  back and its `DialogueCapability` finds one past the deadline, it records it in the dead-letter
+  queue, with the deadline in the reason, and no handler runs. Up to 0.42.0 a `request` that had
+  already failed with a `TimeoutException` still ran. The deadline is compared across two
+  clocks, so a skew between nodes moves it by as much. Any other message has no deadline and
+  still runs when its node comes back; a handler for which that matters can compare the
+  message's `timestamp()` with its own clock before starting. The dead letter lands in the
+  runtime's queue: build the runtime with `deadLetterQueue(factory.deadLetterQueue())` for it to
+  be the Redis stream, as the Spring Boot starter does since 0.43.0.
 
 ---
 

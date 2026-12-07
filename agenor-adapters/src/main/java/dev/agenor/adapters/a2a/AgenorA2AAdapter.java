@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -139,9 +140,13 @@ public class AgenorA2AAdapter {
             }
             return CompletableFuture.completedFuture(null);
         });
+        // A request carries the end of this wait, so its receiver does not run it after the
+        // caller has been told it timed out (DialogueMessage.DEADLINE_HEADER).
+        Instant deadline = opensAnExchange(message.performative())
+                ? Instant.now().plus(timeout) : null;
         CompletableFuture<Boolean> registered = registerIfUnknown(replyTo);
         registered
-                .thenCompose(ignored -> messageDispatcher.sendTo(message.toMessage()))
+                .thenCompose(ignored -> messageDispatcher.sendTo(message.toMessage(deadline)))
                 .whenComplete((ignored, ex) -> {
                     if (ex != null) {
                         replyFuture.completeExceptionally(
@@ -166,6 +171,12 @@ public class AgenorA2AAdapter {
      *
      * @return whether it was registered, and so has to be unregistered
      */
+    private static boolean opensAnExchange(Performative performative) {
+        return performative == Performative.REQUEST
+                || performative == Performative.QUERY
+                || performative == Performative.CFP;
+    }
+
     private CompletableFuture<Boolean> registerIfUnknown(String recipientId) {
         if (!(messageDispatcher instanceof LocalEndpointProvider provider)) {
             return CompletableFuture.completedFuture(false);

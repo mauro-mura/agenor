@@ -11,12 +11,15 @@ import dev.agenor.core.dialogue.Conversation;
 import dev.agenor.core.dialogue.ConversationManager;
 import dev.agenor.core.dialogue.DialogueMessage;
 import dev.agenor.core.dialogue.Performative;
+import dev.agenor.core.deadletter.DeadLetter;
 import dev.agenor.runtime.agent.BaseAgent;
 import dev.agenor.runtime.dialogue.protocol.ProtocolRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -385,6 +388,9 @@ public class DialogueCapability {
             }
             return;
         }
+        if (expired(message)) {
+            return;
+        }
         // No catch here, deliberately. A failure — a @DialogueHandler that throws, or a message
         // that cannot be read as dialogue — has to reach the mailbox's outcome so the transport
         // can redeliver it and, eventually, dead-letter it. Logging and returning, as this did
@@ -402,6 +408,48 @@ public class DialogueCapability {
             log.debug("No handler found for message: performative={}, protocol={}",
                 dialogueMessage.performative(), dialogueMessage.protocol());
         }
+    }
+
+    /**
+     * Dead-letters a message whose sender has stopped waiting for it, and says whether it did.
+     *
+     * <p>The deadline is {@link DialogueMessage#DEADLINE_HEADER}, written on a request sent with
+     * a timeout. Once it has passed, the sender has failed its call: a handler run now would
+     * answer nobody, and run the work a second time if the sender retried. The message is
+     * recorded in the agent's dead-letter queue and returned to the mailbox as handled, so the
+     * transport does not deliver it again. It never reaches the conversation manager either:
+     * no conversation is opened for a request nobody waits on.
+     *
+     * <p>A header that does not parse as an instant is ignored with a warning, and the message
+     * handled: it may come from a peer that writes the key for another purpose, and dropping
+     * its messages on that ground would lose them for a reason nobody chose.
+     */
+    private boolean expired(Message message) {
+        String raw = message.headers().get(DialogueMessage.DEADLINE_HEADER);
+        if (raw == null) {
+            return false;
+        }
+        Instant deadline;
+        try {
+            deadline = Instant.parse(raw);
+        } catch (DateTimeParseException e) {
+            log.warn("Agent {} ignores the deadline '{}' of message {} from {}: not an ISO-8601 "
+                    + "instant", agent.getAgentId(), raw, message.id(), message.senderId());
+            return false;
+        }
+        Instant now = Instant.now();
+        if (!now.isAfter(deadline)) {
+            return false;
+        }
+        String reason = "deadline " + deadline + " passed before delivery, at " + now
+                + ": the sender had stopped waiting, so no handler ran";
+        log.warn("Agent {} dead-letters message {} from {}: {}",
+                agent.getAgentId(), message.id(), message.senderId(), reason);
+        if (agent instanceof BaseAgent base) {
+            base.getDeadLetterQueue().record(
+                    new DeadLetter(message, reason, agent.getAgentId(), 1, now));
+        }
+        return true;
     }
 
     // =========================================================================

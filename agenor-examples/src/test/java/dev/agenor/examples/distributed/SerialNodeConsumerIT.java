@@ -33,7 +33,6 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -191,23 +190,39 @@ class SerialNodeConsumerIT {
     }
 
     @Test
-    @DisplayName("a request whose caller has given up still runs when its node comes back")
-    void timedOutRequestRunsWhenTheNodeComesBack() {
+    @DisplayName("a request whose caller has given up is dead-lettered when its node comes back; "
+            + "a message with no deadline still runs")
+    void timedOutRequestIsDeadLetteredWhenTheNodeComesBack() {
         // The directory still says node-3 owns it, and node-3 is not consuming
         directory.register(AgentDescriptor.builder("returning")
                 .endpoint(new AgentEndpoint("node-3", "redis", Map.of())).build()).join();
         node2.start().join();
 
-        assertThatThrownBy(() -> client.dialogue.request("returning", "go", Duration.ofMillis(500)).join())
+        assertThatThrownBy(() -> client.dialogue.request("returning", "given up", Duration.ofMillis(500)).join())
                 .isInstanceOf(CompletionException.class)
                 .hasCauseInstanceOf(TimeoutException.class);
+        // A REQUEST written without a deadline, as a peer that does not set one would send it
+        client.getMessageDispatcher().sendTo(DialogueMessage.builder()
+                .senderId("client").receiverId("returning")
+                .performative(Performative.REQUEST).content("no deadline")
+                .build().toMessage()).join();
 
         var returning = new ReturningAgent();
         var node3 = node("node-3");
         node3.registerAgent(returning);
         node3.start().join();
 
-        awaitUntil(() -> returning.invocations.get() > 0);
+        // Up to 0.42.0 both ran. The one whose caller gave up now carries its deadline and is
+        // dead-lettered; the other is the limit that remains, and the proof node-3 read its mail
+        awaitUntil(() -> !returning.handled.isEmpty());
+        awaitUntil(() -> !node3.getDeadLetterQueue().recent(10).isEmpty());
+        assertThat(returning.handled).containsExactly("no deadline");
+        assertThat(node3.getDeadLetterQueue().recent(10))
+                .singleElement()
+                .satisfies(dl -> {
+                    assertThat(dl.message().content()).isEqualTo("given up");
+                    assertThat(dl.reason()).contains("passed before delivery");
+                });
     }
 
     // -------------------------------------------------------------------------
@@ -388,7 +403,7 @@ class SerialNodeConsumerIT {
 
     static class ReturningAgent extends BaseAgent {
         final DialogueCapability dialogue = new DialogueCapability(this);
-        final AtomicInteger invocations = new AtomicInteger();
+        final List<String> handled = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         ReturningAgent() {
             super("returning", "Returning");
@@ -396,7 +411,7 @@ class SerialNodeConsumerIT {
 
         @DialogueHandler(performatives = Performative.REQUEST)
         public void onRequest(DialogueMessage message) {
-            invocations.incrementAndGet();
+            handled.add(String.valueOf(message.content()));
         }
     }
 }

@@ -113,7 +113,9 @@ one waits — not whether a message the framework gives up on is recorded. With
 `provider=inmemory` there is no redelivery, so a failing handler dead-letters on the first
 attempt into a bounded in-memory buffer that forgets on restart; with `provider=redis` it
 dead-letters after `redis.max-delivery-attempts` into a durable stream. Either way
-`runtime.getDeadLetterQueue()` answers, and the console's `GET /api/deadletters` shows it. See
+`runtime.getDeadLetterQueue()` answers, and the console's `GET /api/deadletters` shows it. Up to
+0.42.0 that was true of `inmemory` only: with `redis` the starter did not hand the stream to the
+runtime, which answered from an empty buffer of its own. See
 [Messaging](messaging.md#when-delivery-fails-for-good).
 
 Redis example:
@@ -187,10 +189,10 @@ handled — stays there with nobody reading it, while the requesters wait out th
 a fixed id the next start reads that stream again, beginning with what the last run read and did
 not acknowledge. Until 0.41.0 the starter had no such property.
 
-**That includes requests whose senders have given up.** A message carries no deadline, so a
-`request` that already failed with a `TimeoutException` still runs when the node comes back, and
-an A2A task the client was told `failed` runs too. A handler with side effects must be safe to
-run late, or twice when the sender retries: see
+**Requests whose senders have given up are dead-lettered instead.** Since 0.43.0 a `request`
+sent with a timeout, and an A2A task, carry their deadline, and the restarted node records one
+past it in the dead-letter stream rather than run it. A message with no deadline still runs late,
+and the deadline is compared across two clocks: see
 [Redis messaging](adapters/redis.md#point-to-point-mechanics) and
 [A2A](dialog-protocol.md#serving-it-agenora2aserver).
 

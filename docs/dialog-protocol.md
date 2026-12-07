@@ -533,13 +533,17 @@ The task ends on the agent's **final** reply, as `request()` does (ADR-026):
 
 `tasks/cancel` sends `CANCEL` to the agent, from the requester's id, and ends the task `canceled`.
 
-**A task that failed on the timeout can still run.** The timeout ends the wait, not the
-`REQUEST`, which is already in the agent's mailbox. On Redis, if the agent's node is down with its
-directory entry in place and comes back under the same `nodeId`, the agent runs the task
-it finds there, after the client was told `failed`. A client that retries on `failed` then gets
-the work done twice. The agent cannot tell, because the message does not carry the executor's
-timeout. Until it does, make an agent with side effects safe to run twice for the same task, or
-give the executor a timeout longer than a node takes to come back.
+**A task that failed on the timeout is dead-lettered, not run.** The timeout ends the wait, and
+the `REQUEST` may already be in the agent's mailbox: on Redis, an agent whose node is down with
+its directory entry in place finds it there when the node comes back under the same `nodeId`.
+Since 0.43.0 the `REQUEST` carries the end of the wait in `DialogueMessage.DEADLINE_HEADER`, and
+the agent's `DialogueCapability` records a request past it in the dead-letter queue instead of
+handing it to a handler. Up to 0.42.0 the agent ran the task after the client was told `failed`,
+and a client that retried on `failed` got the work done twice.
+
+Two limits remain. The deadline is an instant on the executor's clock compared with the agent's,
+so a skew between the two nodes moves it by as much. And only a `DialogueCapability` reads it:
+an agent that subscribes to its recipient channel by hand still sees the request.
 [Point-to-point mechanics](adapters/redis.md#point-to-point-mechanics) has the rest of what
 waiting mail does.
 
