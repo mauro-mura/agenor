@@ -71,14 +71,14 @@ public final class EmbeddingSupport {
     public static CompletableFuture<List<float[]>> embedAll(String provider, EmbeddingModel model,
                                                             List<String> texts) {
         if (texts == null || texts.isEmpty()) {
-            return CompletableFuture.failedFuture(new EmbeddingException(
+            return failed(new EmbeddingException(
                     provider + " embedding failed: no input texts", ErrorType.INVALID_INPUT));
         }
         List<TextSegment> segments;
         try {
             segments = texts.stream().map(t -> TextSegment.from(requireText(provider, t))).toList();
         } catch (EmbeddingException e) {
-            return CompletableFuture.failedFuture(e);
+            return failed(e);
         }
 
         return CompletableFuture.supplyAsync(() -> {
@@ -90,6 +90,16 @@ public final class EmbeddingSupport {
                 throw wrap(provider, e);
             }
         }, VIRTUAL_EXECUTOR);
+    }
+
+    /**
+     * A future failed the way {@code supplyAsync} fails one, so that every failure reaches
+     * {@code exceptionally} as the cause of a {@link CompletionException}, which is what the
+     * documented {@code ex.getCause() instanceof EmbeddingException} checks for.
+     * {@code failedFuture(e)} alone hands over the bare exception.
+     */
+    private static <T> CompletableFuture<T> failed(EmbeddingException e) {
+        return CompletableFuture.failedFuture(new CompletionException(e));
     }
 
     private static String requireText(String provider, String text) {

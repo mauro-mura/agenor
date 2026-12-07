@@ -107,6 +107,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   payload, this node only, once per message. A topic message never reaches the mailbox, which
   `docs/observability.md` claimed it did. `ConsoleCaptureRedisIT` is red without the fallback.
 
+- **Invalid input to `embedAll` fails the future as every other embedding failure does.** An
+  empty list, `null` or a blank text completed it with the bare `EmbeddingException`, while a
+  provider error arrived as the cause of a `CompletionException`. The check that
+  `docs/knowledge.md` and the `EmbeddingException` Javadoc show, `ex.getCause() instanceof
+  EmbeddingException` inside `exceptionally`, missed the first kind. The provider tests call
+  `join()`, which wraps both alike; `EmbeddingFailureShapeTest` reads the future as a caller does.
+
 
 ## [0.42.0] - 2026-11-23
 
