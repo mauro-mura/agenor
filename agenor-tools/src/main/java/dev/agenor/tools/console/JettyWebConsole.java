@@ -169,9 +169,9 @@ public class JettyWebConsole implements WebConsole {
     /**
      * Gets the WebSocket handler for event notifications.
      *
-     * <p>Use this to wire up StoringMessageService for live message streaming:
+     * <p>Use this to wire the sniffer for live message streaming:
      * <pre>{@code
-     * storingMessageService.setEventListener(console.getWebSocketHandler());
+     * sniffer.setEventListener(console.getWebSocketHandler());
      * }</pre>
      *
      * @return the WebSocket handler, or null if console not started
@@ -210,7 +210,7 @@ public class JettyWebConsole implements WebConsole {
 
         /**
          * Sets an external MessageHistoryService instance.
-         * Use this when you need to share the same instance with StoringMessageService.
+         * Use this to share the console's history with a sniffer.
          */
         public Builder messageHistory(MessageHistoryService messageHistory) {
             this.messageHistory = messageHistory;

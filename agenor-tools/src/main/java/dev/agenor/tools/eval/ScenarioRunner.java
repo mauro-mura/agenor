@@ -10,6 +10,7 @@ import dev.agenor.tools.metrics.MetricsService;
 import dev.agenor.tools.metrics.MetricsService.MetricsSnapshot;
 import dev.agenor.tools.history.MessageHistoryService;
 import dev.agenor.tools.history.MessageHistoryService.StoredMessage;
+import dev.agenor.tools.telemetry.MessageCaptureTelemetry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -313,7 +314,13 @@ public class ScenarioRunner {
     private Subscription setupMessageCapture() {
         var dispatcher = runtime.getMessageDispatcher();
         if (!(dispatcher instanceof FilterableSubscriber fs)) {
-            log.warn("MessageDispatcher does not support predicate filtering — message capture disabled");
+            if (runtime.getTelemetry() instanceof MessageCaptureTelemetry capture) {
+                // A remote transport: what this node's agents receive, without payload
+                log.debug("MessageDispatcher cannot be filtered: capturing from telemetry");
+                return capture.subscribe(this::captureMessage);
+            }
+            log.warn("MessageDispatcher does not support predicate filtering and the runtime's "
+                    + "telemetry is not a MessageCaptureTelemetry — message capture disabled");
             return null;
         }
 
@@ -321,9 +328,7 @@ public class ScenarioRunner {
             Subscription sub = fs.subscribeFiltered(
                 message -> true,
                 message -> {
-                    history.store(message);
-                    metrics.increment("messages.captured");
-                    log.trace("Captured message: {} on topic {}", message.id(), message.topic());
+                    captureMessage(message);
                     return CompletableFuture.completedFuture(null);
                 }
             );
@@ -333,6 +338,12 @@ public class ScenarioRunner {
             log.warn("Failed to setup message capture: {}", e.getMessage());
             return null;
         }
+    }
+
+    private void captureMessage(Message message) {
+        history.store(message);
+        metrics.increment("messages.captured");
+        log.trace("Captured message: {} on topic {}", message.id(), message.topic());
     }
 
     private void cleanupMessageCapture(Subscription subscription) {

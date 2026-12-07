@@ -275,12 +275,12 @@ public class RestAPIHandler extends HttpServlet {
     /**
      * Handles GET /api/deadletters, newest first.
      *
-     * <p>This is the one console view that answers on every transport, because it reads a port
-     * rather than the sniffer. The sniffer captures through {@code FilterableSubscriber}, which
-     * no remote backend implements by design (ADR-020), so {@code /api/messages} shows nothing
-     * against Redis. A dead letter arrives here through whatever queue the runtime was built
-     * with: the bounded in-memory buffer by default, the Redis DLQ stream when the Redis
-     * factory supplies one.
+     * <p>This view reads a port rather than the sniffer, so it answers in full on every
+     * transport. {@code /api/messages} does not: on Redis the sniffer captures from telemetry,
+     * without payload and for this node only, and only when the runtime's telemetry is a
+     * {@code MessageCaptureTelemetry}. A dead letter arrives here through whatever queue the
+     * runtime was built with: the bounded in-memory buffer by default, the Redis DLQ stream
+     * when the Redis factory supplies one.
      *
      * <p>Query parameters: {@code limit} - max entries to return (default: 100).
      */

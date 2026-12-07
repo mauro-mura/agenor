@@ -1,6 +1,8 @@
 package dev.agenor.adapters.messaging.redis;
 
 import dev.agenor.core.Message;
+import dev.agenor.core.dialogue.DialogueMessage;
+import dev.agenor.core.dialogue.Performative;
 import dev.agenor.core.telemetry.*;
 import io.lettuce.core.StreamMessage;
 import org.junit.jupiter.api.BeforeEach;
@@ -190,7 +192,28 @@ class ConsumerLoopTelemetryTest {
         assertThat(span.stringAttrs.get("message.id")).isNotEmpty();       // auto-generated UUID
         assertThat(span.stringAttrs.get("message.topic")).isEmpty();
         assertThat(span.stringAttrs.get("agent.sender")).isEmpty();
+        assertThat(span.stringAttrs.get("message.receiver")).isEmpty();
         assertThat(span.stringAttrs.get("message.correlation_id")).isEmpty();
+        assertThat(span.stringAttrs.get("conversation.id")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a direct dialogue message carries its receiver and conversation, as agent.receive does")
+    void directDialogueMessage_carriesReceiverAndConversation() {
+        // The console's capture reads whichever of the two receive spans comes first, and this
+        // one comes first on Redis: without the receiver it would record a direct message as if
+        // it had been published to a topic
+        var body = MessageCodec.encode(DialogueMessage.builder()
+                .conversationId("conv-9").senderId("agent-a").receiverId("agent-b")
+                .performative(Performative.REQUEST).content("do it")
+                .build().toMessage());
+
+        var loop = loop(msg -> CompletableFuture.completedFuture(null));
+        loop.processMessage(new StreamMessage<String, String>("stream", "1-0", body));
+
+        var span = telemetry.spans.get(0);
+        assertThat(span.stringAttrs.get("message.receiver")).isEqualTo("agent-b");
+        assertThat(span.stringAttrs.get("conversation.id")).isEqualTo("conv-9");
     }
 
     // -------------------------------------------------------------------------

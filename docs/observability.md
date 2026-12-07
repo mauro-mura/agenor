@@ -92,7 +92,7 @@ The table below lists every span emitted by Agenor components. Spans marked
 | `behavior.execute` | `SimpleBehaviorScheduler` | `behavior.id`, `behavior.type`, `agent.id`, `behavior.duration_ms` |
 | `mcp.tool.call` | `AgenorMcpClientAdapter` | `mcp.tool.name`, `mcp.transport` (`sse`\|`stdio`) |
 | `message.send` | `InMemoryMessageDispatcher` | `message.topic` or `message.recipient`, `message.id`, `agent.sender` |
-| `agent.receive` | `DefaultAgentMailbox` | `agent.id`, `message.id`, `message.topic`, `agent.sender`, `message.correlation_id`, `conversation.id`, `mailbox.lane` (`dialogue`\|`push`) |
+| `agent.receive` | `DefaultAgentMailbox` | `agent.id`, `message.id`, `message.topic`, `agent.sender`, `message.receiver`, `message.correlation_id`, `conversation.id`, `mailbox.lane` (`dialogue`\|`push`) |
 | `directory.resolve` | `InMemoryAgentDirectory`, `JdbcAgentResolver` (**JDBC adapter**) | `agent.id`, `endpoint.type` (`not-found` if missing) |
 | `directory.register` | `JdbcAgentRegistry` (**JDBC adapter**) | `agent.id` |
 | `directory.unregister` | `JdbcAgentRegistry` (**JDBC adapter**) | `agent.id` |
@@ -101,7 +101,7 @@ The table below lists every span emitted by Agenor components. Spans marked
 | `directory.find` | `JdbcAgentDiscovery` (**JDBC adapter**) | `directory.find.type` (`by_id`\|`by_capability`\|`by_type`\|`query`), `directory.find.result_count` |
 | `message.publish` | `RedisTopicPublisher` (**Redis adapter**) | `message.topic`, `message.id`, `agent.sender`, `transport.type` |
 | `transport.send` | `RedisMessageTransport` (**Redis adapter**) | `transport.type`, `transport.endpoint`, `message.id`, `agent.sender` |
-| `message.receive` | `ConsumerLoop` (**Redis adapter**) | `message.id`, `message.topic`, `agent.sender`, `message.correlation_id`, `transport.type` |
+| `message.receive` | `ConsumerLoop` (**Redis adapter**) | `message.id`, `message.topic`, `agent.sender`, `message.receiver`, `message.correlation_id`, `conversation.id`, `transport.type` |
 
 All spans use **`SpanStatus.OK`** on success and **`SpanStatus.ERROR`** on exception.
 Exceptions are recorded via `Span.recordException(Throwable)`.
@@ -143,9 +143,13 @@ transport: run the same agent on the in-memory dispatcher and nothing was traced
 side at all. Whether an arriving message showed up in your traces therefore depended on where it
 came from.
 
-`agent.receive` is emitted by the mailbox, which every inbound message goes through whatever
-delivered it. On Redis the two nest — the transport's hop around the agent's handling — which is
-why they carry different names rather than one name meaning two things.
+`agent.receive` is emitted by the mailbox, which every message addressed to an agent goes
+through, whatever delivered it. On Redis the two nest — the transport's hop around the agent's
+handling — which is why they carry different names rather than one name meaning two things.
+
+A message published to a topic does not go through the mailbox: the dispatcher hands it straight
+to the `@AgenorMessageHandler` subscribed to that topic. It has no `agent.receive` on any
+transport, so in memory nothing traces its arrival, and on Redis only `message.receive` does.
 
 Two attributes are only available at this point. `mailbox.lane` records the routing decision
 between the dialogue consumer and the handlers reached by `@AgenorMessageHandler` and
@@ -188,7 +192,7 @@ GET /api/conversations           → { "conv-1": 4, "conv-2": 2 }   ids with mes
 GET /api/conversations/{id}      → the conversation, oldest message first
 ```
 
-Register the sniffer first — it is not started by default:
+Register the sniffer before the runtime starts; it starts with it:
 
 ```java
 SnifferSupport.register(runtime);
@@ -201,12 +205,41 @@ List<StoredMessage> exchange = SnifferSupport.findByConversation(runtime, "conv-
 Map<String, Integer> all     = SnifferSupport.getConversations(runtime);
 ```
 
-> **This route is in-memory only.** The sniffer captures by subscribing with a Java predicate
-> through `FilterableSubscriber`, which by design no remote backend implements — a predicate
-> cannot be evaluated server-side (ADR-020). Running against Redis, the sniffer logs
-> *"MessageDispatcher does not support predicate filtering — sniffer disabled"* at startup and
-> captures nothing. For a distributed deployment use the span route above, which goes through the
-> mailbox and is therefore transport-independent.
+Until 0.43.0 the sniffer was annotated `autoStart = false`, so a sniffer registered this way
+stayed stopped and captured nothing, on any transport.
+
+#### On Redis: capture from the receive spans
+
+The sniffer captures by subscribing with a Java predicate through `FilterableSubscriber`, which by
+design no remote backend implements — a predicate cannot be evaluated server-side (ADR-020). On
+Redis it falls back to the two receive spans above, when the telemetry of both the runtime and the
+Redis factory is a `MessageCaptureTelemetry` (in `agenor-tools`). The factory's is the one that
+sees topic messages:
+
+```java
+var telemetry = new MessageCaptureTelemetry(otelOrNoop);   // every span still reaches the delegate
+var factory = RedisMessagingFactory.builder().uri(uri).nodeId("node-1")
+        .telemetry(telemetry).build();
+var runtime = AgenorRuntime.builder()
+        .messageDispatcher(factory.messageDispatcher(() -> directory))
+        .telemetry(telemetry)
+        .build();
+SnifferSupport.register(runtime, console.getMessageHistory());
+```
+
+`ScenarioRunner` falls back the same way. This is less than the sniffer sees in memory, and each
+limit comes from reading spans rather than messages:
+
+- **No payload.** A span carries the addressing, so `/api/messages` shows `"payload": null` and a
+  filter on content matches nothing.
+- **This node only.** A message from a local agent to an agent on another node shows up in that
+  node's console, if it runs one.
+- **Once per message.** A message seen by both spans, by several topic subscriptions, or again
+  after a restart is listed the first time.
+- **The time of receipt**, not of sending.
+
+Without a `MessageCaptureTelemetry` the sniffer logs that it is disabled and captures nothing.
+For the whole system rather than one node, use the span route above.
 
 ---
 
