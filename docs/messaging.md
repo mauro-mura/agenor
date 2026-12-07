@@ -263,6 +263,13 @@ sight. To get the cause into the dead letter from a topic or direct handler, ret
 `CompletableFuture.failedFuture(e)` instead of throwing. A failure carried by a returned stage is
 passed through untouched.
 
+One dead letter is not a failed handler but one that never ran. A dialogue request sent with a
+timeout carries its deadline, and a `DialogueCapability` that receives it after the deadline
+records it here instead of handling it, with `attempts` 1 and a reason that starts
+`deadline <instant> passed before delivery`: the sender has stopped waiting, so the reply would
+reach nobody. On Redis this is a request that waited while its node was down
+([Point-to-point mechanics](adapters/redis.md#point-to-point-mechanics)).
+
 Recording is not retrying, and it is not supervision: nothing restarts an agent or backs off on
 its behalf. The failure becomes visible; deciding what to do about it is still yours.
 

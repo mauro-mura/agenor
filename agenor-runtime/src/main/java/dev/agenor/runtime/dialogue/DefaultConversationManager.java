@@ -116,6 +116,9 @@ public class DefaultConversationManager implements ConversationManager {
 
         var conversationId = UUID.randomUUID().toString();
         var protocol = protocolRegistry.get("contract-net").orElse(null);
+        // Travels with each CFP, so a participant whose node held it past the deadline does not
+        // bid into a call that has already closed.
+        var cfpDeadline = Instant.now().plus(deadline);
         var responses = new ConcurrentHashMap<String, DialogueMessage>();
         var responseFutures = new java.util.ArrayList<CompletableFuture<DialogueMessage>>();
         var conversationsByCfpId = new java.util.HashMap<String, DefaultConversation>();
@@ -158,7 +161,7 @@ public class DefaultConversationManager implements ConversationManager {
             // A participant the CFP could not reach will not answer, so it must not hold the
             // call to its deadline. Its future completes rather than fails: failing it would
             // close allOf before the reachable participants have answered.
-            sendMessage(message).whenComplete((ignored, failure) -> {
+            sendMessage(message, cfpDeadline).whenComplete((ignored, failure) -> {
                 if (failure != null && !responseFuture.isDone()) {
                     var cause = unwrap(failure);
                     log.warn("CFP {} not delivered to participant '{}': {}",
@@ -466,7 +469,9 @@ public class DefaultConversationManager implements ConversationManager {
 
         // A send the dispatcher reports as failed will never be answered: fail now with its
         // cause instead of waiting out the timeout. A no-op if a reply has already arrived.
-        sendMessage(message).whenComplete((ignored, failure) -> {
+        // The deadline goes with the message: a REQUEST that waits in a durable mailbox past the
+        // timeout is dead-lettered by the receiver instead of running after this side gave up.
+        sendMessage(message, Instant.now().plus(timeout)).whenComplete((ignored, failure) -> {
             if (failure != null) {
                 responseFuture.completeExceptionally(unwrap(failure));
             }
@@ -497,7 +502,11 @@ public class DefaultConversationManager implements ConversationManager {
     }
 
     private CompletableFuture<Void> sendMessage(DialogueMessage dialogueMessage) {
-        var message = dialogueMessage.toMessage();
+        return sendMessage(dialogueMessage, null);
+    }
+
+    private CompletableFuture<Void> sendMessage(DialogueMessage dialogueMessage, Instant deadline) {
+        var message = dialogueMessage.toMessage(deadline);
         try {
             return messageDispatcher.sendTo(message);
         } catch (RuntimeException e) {

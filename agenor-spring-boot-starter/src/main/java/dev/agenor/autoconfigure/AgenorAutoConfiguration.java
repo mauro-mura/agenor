@@ -513,17 +513,26 @@ public class AgenorAutoConfiguration {
 
         /**
          * Hands the Redis {@link MessageDispatcher} to the runtime, which then stamps the
-         * dispatcher's node endpoint on every agent it registers.
+         * dispatcher's node endpoint on every agent it registers, and the factory's dead-letter
+         * stream with it.
+         *
+         * <p>The runtime's {@code getDeadLetterQueue()}, which the console's
+         * {@code /api/deadletters} reads, must be the queue the transport writes. Up to 0.42.0
+         * only the dispatcher was handed over: the runtime kept an empty in-memory buffer of its
+         * own, and what Redis dead-lettered was in a stream no runtime API returned.
          *
          * <p>No cycle: {@code redisMessageDispatcher} depends only on
          * {@code RedisMessagingFactory} and a lazy {@code ObjectProvider<AgentResolver>}
          * (resolved at {@code sendTo()} call time, never at construction time).
          */
         @Bean
-        RuntimeBuilderContributor redisRuntimeContributor(MessageDispatcher redisMessageDispatcher) {
+        RuntimeBuilderContributor redisRuntimeContributor(
+                MessageDispatcher redisMessageDispatcher,
+                dev.agenor.adapters.messaging.redis.RedisMessagingFactory factory) {
             return builder -> {
-                log.debug("Wiring Redis MessageDispatcher into AgenorRuntime");
+                log.debug("Wiring Redis MessageDispatcher and dead-letter stream into AgenorRuntime");
                 builder.messageDispatcher(redisMessageDispatcher);
+                builder.deadLetterQueue(factory.deadLetterQueue());
             };
         }
     }

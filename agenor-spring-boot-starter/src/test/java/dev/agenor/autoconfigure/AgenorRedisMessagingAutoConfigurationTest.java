@@ -1,5 +1,6 @@
 package dev.agenor.autoconfigure;
 
+import dev.agenor.adapters.messaging.redis.RedisDeadLetterQueue;
 import dev.agenor.adapters.messaging.redis.RedisMessageDispatcher;
 import dev.agenor.adapters.messaging.redis.RedisMessagingFactory;
 import dev.agenor.core.messaging.MessageDispatcher;
@@ -78,6 +79,22 @@ class AgenorRedisMessagingAutoConfigurationTest {
                 assertThat(ctx.getBean(AgenorHealthIndicator.class).health().getDetails())
                         .containsEntry("transport.reachable", false);
             });
+    }
+
+    @Test
+    void runtimeReadsTheFactorysDeadLetterStream() {
+        // Up to 0.42.0 the runtime kept its own empty in-memory buffer, so the console's
+        // /api/deadletters showed nothing of what Redis dead-lettered
+        var factory = mock(RedisMessagingFactory.class);
+        var deadLetters = mock(RedisDeadLetterQueue.class);
+        when(factory.messageDispatcher(any())).thenReturn(mock(RedisMessageDispatcher.class));
+        when(factory.deadLetterQueue()).thenReturn(deadLetters);
+
+        runner
+            .withBean(RedisMessagingFactory.class, () -> factory)
+            .withPropertyValues("agenor.messaging.provider=redis")
+            .run(ctx -> assertThat(ctx.getBean(AgenorRuntime.class).getDeadLetterQueue())
+                    .isSameAs(deadLetters));
     }
 
     // -------------------------------------------------------------------------

@@ -25,6 +25,7 @@ import dev.agenor.core.LifecycleHooks;
 import dev.agenor.core.Message;
 import dev.agenor.core.MessageHandler;
 import dev.agenor.core.mailbox.AgentMailbox;
+import dev.agenor.core.deadletter.DeadLetterQueue;
 import dev.agenor.core.telemetry.AgenorTelemetry;
 import dev.agenor.core.mailbox.MailboxConfig;
 import dev.agenor.core.messaging.MessageDispatcher;
@@ -103,6 +104,7 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
     // Core services (injected by runtime)
     protected BehaviorScheduler behaviorScheduler;
     private volatile AgenorTelemetry telemetry = AgenorTelemetry.noop();
+    private volatile DeadLetterQueue deadLetterQueue = DeadLetterQueue.noop();
     protected AgentDirectory agentDirectory;
 
     // Memory support (injected by runtime, optional - since 0.6.0)
@@ -400,6 +402,31 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      */
     public AgenorTelemetry getTelemetry() {
         return telemetry;
+    }
+
+    /**
+     * Sets where this agent records a message it gives up on without handling it.
+     *
+     * <p>Set by the runtime at registration to its own dead-letter queue, the one
+     * {@link dev.agenor.runtime.AgenorRuntime#getDeadLetterQueue()} returns, alongside the
+     * dispatcher and the telemetry. Today the one such message
+     * is a dialogue request whose deadline passed before it was delivered
+     * ({@link dev.agenor.core.dialogue.DialogueMessage#DEADLINE_HEADER}). An agent that is never
+     * registered keeps the no-op queue, and such a message leaves only a warning.
+     *
+     * @param deadLetterQueue the queue; {@code null} restores the no-op
+     * @since 0.43.0
+     */
+    public void setDeadLetterQueue(DeadLetterQueue deadLetterQueue) {
+        this.deadLetterQueue = deadLetterQueue != null ? deadLetterQueue : DeadLetterQueue.noop();
+    }
+
+    /**
+     * @return the dead-letter queue wired into this agent; never {@code null}
+     * @since 0.43.0
+     */
+    public DeadLetterQueue getDeadLetterQueue() {
+        return deadLetterQueue;
     }
 
     /**

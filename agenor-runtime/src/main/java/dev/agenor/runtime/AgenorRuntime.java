@@ -355,6 +355,7 @@ public class AgenorRuntime {
             baseAgent.setAgentDirectory(agentDirectory);
             baseAgent.setBehaviorScheduler(behaviorScheduler);
             baseAgent.setTelemetry(telemetry);
+            baseAgent.setDeadLetterQueue(deadLetters);
             if (memoryStore != null) {
                 baseAgent.setMemoryStore(memoryStore);
             }

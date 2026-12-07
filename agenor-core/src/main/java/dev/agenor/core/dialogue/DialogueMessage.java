@@ -74,6 +74,26 @@ public record DialogueMessage(
      */
     public static final String PERFORMATIVE_HEADER = "performative";
 
+    /**
+     * Header carrying the instant after which the sender no longer waits for this message, as
+     * ISO-8601 text ({@link Instant#toString()}).
+     *
+     * <p>Written on a {@code REQUEST}, {@code QUERY} or {@code CFP} sent with a timeout, by the
+     * conversation manager and by the A2A executor. The receiving {@code DialogueCapability}
+     * reads it before a handler runs: a message whose deadline has passed is not handled but
+     * dead-lettered, since the reply would reach nobody and the work would run for nothing, or
+     * twice if the sender retried. A message waiting in a durable mailbox while its node was
+     * down is the case this exists for.
+     *
+     * <p>The deadline is an instant on the sender's clock and is compared with the receiver's,
+     * so a skew between the two nodes moves it by as much. Public because a component that
+     * builds the {@link Message} itself, as the A2A executor does, writes it through
+     * {@link #toMessage(Instant)}, and a peer written in another language can write it too.
+     *
+     * @since 0.43.0
+     */
+    public static final String DEADLINE_HEADER = "deadline";
+
     public DialogueMessage {
         Objects.requireNonNull(id, "id cannot be null");
         Objects.requireNonNull(conversationId, "conversationId cannot be null");
@@ -144,6 +164,23 @@ public record DialogueMessage(
      * non-null.
      */
     public Message toMessage() {
+        return toMessage(null);
+    }
+
+    /**
+     * Converts this DialogueMessage to a Message that carries the instant after which its
+     * sender stops waiting, in {@link #DEADLINE_HEADER}.
+     *
+     * @param deadline when the sender stops waiting; {@code null} writes no deadline, as
+     *                 {@link #toMessage()} does
+     * @return the message, with every header {@link #toMessage()} writes and the deadline
+     * @since 0.43.0
+     */
+    public Message toMessage(Instant deadline) {
+        Map<String, String> headers = buildHeaders();
+        if (deadline != null) {
+            headers.put(DEADLINE_HEADER, deadline.toString());
+        }
         return Message.builder()
             .id(id)
             .senderId(senderId)
@@ -151,7 +188,7 @@ public record DialogueMessage(
             .correlationId(inReplyTo)
             .content(content)
             .timestamp(timestamp)
-            .headers(buildHeaders())
+            .headers(headers)
             .build();
     }
 

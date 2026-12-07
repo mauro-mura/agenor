@@ -21,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,11 +52,14 @@ import java.util.concurrent.TimeoutException;
  * message saying why. {@code tasks/cancel} sends {@code CANCEL} to the agent from the requester's
  * id and ends the wait.
  *
- * <p>The timeout ends the wait, not the {@code REQUEST}. On a transport with a durable mailbox,
- * such as Redis, an agent whose node comes back under the same node id runs a task the client was
- * already told had {@code failed}, and the message does not carry the timeout, so the agent cannot
- * tell. An agent with side effects has to be safe to run twice for one task. See
- * {@code docs/dialog-protocol.md}, "A task that failed on the timeout can still run".
+ * <p>The {@code REQUEST} carries the end of the wait in
+ * {@link DialogueMessage#DEADLINE_HEADER}. On a transport with a durable mailbox, such as Redis,
+ * an agent whose node comes back after the timeout finds the request there; its
+ * {@code DialogueCapability} dead-letters it rather than run a task the client was told had
+ * {@code failed}. Up to 0.42.0 the message did not carry the timeout and the task ran. An agent
+ * that receives without a {@code DialogueCapability} still sees the request, and the deadline is
+ * compared across two clocks. See {@code docs/dialog-protocol.md}, "A task that failed on the
+ * timeout".
  *
  * <p>To serve it from any HTTP server, pass it to {@link AgenorA2AServer#of}. Usage with
  * CDI/Quarkus, where the SDK's reference server assembles the handlers itself:
@@ -180,6 +184,9 @@ public class AgenorAgentExecutor implements AgentExecutor {
                 }
                 return CompletableFuture.completedFuture(null);
             });
+            // The end of the wait goes with the REQUEST: an agent whose node held it past the
+            // timeout dead-letters it instead of running a task the client was told had failed.
+            Instant deadline = Instant.now().plus(timeout);
             DialogueMessage reply;
             boolean registered = false;
             try {
@@ -195,7 +202,7 @@ public class AgenorAgentExecutor implements AgentExecutor {
                                 .build()))
                         .orElseGet(() -> CompletableFuture.completedFuture(null));
                 resolvable
-                        .thenCompose(ignored -> messageDispatcher.sendTo(incomingMsg.toMessage()))
+                        .thenCompose(ignored -> messageDispatcher.sendTo(incomingMsg.toMessage(deadline)))
                         .whenComplete((ignored, ex) -> {
                             if (ex != null) {
                                 finalReply.completeExceptionally(

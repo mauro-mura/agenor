@@ -78,6 +78,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warning is gone. A configuration that sets the flag to `false` and lists packages stops
   discovering agents in them: remove the flag, or set it to `true`, to keep them.
 
+- **A dialogue request whose sender has stopped waiting is dead-lettered, not handled.** On Redis
+  a `request`, `query` or call for proposals that waited while its node was down ran when the
+  node came back, after its sender's `TimeoutException`; an A2A task ran after the client was
+  told `failed`, twice if the client retried. Each now carries its deadline,
+  `DialogueMessage.DEADLINE_HEADER`, written through `toMessage(Instant)`; the receiving
+  `DialogueCapability` records one past it in the agent's dead-letter queue, which
+  `BaseAgent.setDeadLetterQueue` receives from the runtime. Two clocks are compared, so node
+  skew moves the deadline. `RequestDeadlineRedisIT` restarts a node between the timeout and the
+  delivery.
+
+- **With Redis, the Spring Boot starter hands the runtime its dead-letter stream.** Only the
+  dispatcher was handed over, so `runtime.getDeadLetterQueue()` and the console's
+  `/api/deadletters` read an empty in-memory buffer while the Redis stream filled.
+
+
 ## [0.42.0] - 2026-11-23
 
 ### Added
