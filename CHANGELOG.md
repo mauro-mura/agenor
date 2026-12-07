@@ -55,6 +55,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Ollama receives `num_ctx`, `seed`, `think` and the other options it takes.** The adapter
+  dropped `LLMRequest.additionalParameters` without a warning, so a request could not set the
+  context window, and Ollama truncated a longer prompt from the start, returning no error. It
+  now maps `num_ctx`, `seed`, `think`, `keep_alive`, `top_k`, `repeat_last_n`, `repeat_penalty`
+  and `min_p`, under Ollama's own names, on `chat` and `chatStream`. A wrong type fails the
+  request naming the key; another key is left out with one warning. `ModelTokenLimits` still
+  sizes only Agenor's budget, as `docs/llm-integration.md` now says. That page also gave `0.7`
+  as Ollama's default temperature: the adapter leaves it unset.
+
 - **BREAKING: a CLI command that fails exits 1.** Every command but `watch` printed `Error:` and
   exited 0, so a script could not tell a failure from a success, and `watch` called
   `System.exit(1)` from inside the command. `agenor health` also exits 1 when the runtime is not
