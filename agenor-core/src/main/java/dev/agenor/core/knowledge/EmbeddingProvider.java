@@ -28,7 +28,8 @@ public interface EmbeddingProvider {
      * @param text input text (non-null, non-blank)
      * @return a {@link CompletableFuture} that resolves to the embedding vector;
      *         the array length equals {@link #dimensions()}
-     * @throws EmbeddingException (wrapped in the future) on provider errors
+     * @throws EmbeddingException on invalid input or a provider error, never by the call itself:
+     *         it is the cause of the {@code CompletionException} the returned future fails with
      */
     CompletableFuture<float[]> embed(String text);
 
@@ -43,7 +44,8 @@ public interface EmbeddingProvider {
      * @param texts list of input texts (non-null, non-empty)
      * @return a {@link CompletableFuture} resolving to an ordered list of
      *         embedding vectors, one per input text
-     * @throws EmbeddingException (wrapped in the future) on provider errors
+     * @throws EmbeddingException on invalid input or a provider error, never by the call itself:
+     *         it is the cause of the {@code CompletionException} the returned future fails with
      */
     default CompletableFuture<List<float[]>> embedAll(List<String> texts) {
         List<CompletableFuture<float[]>> futures = texts.stream()
