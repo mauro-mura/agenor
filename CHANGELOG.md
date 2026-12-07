@@ -92,6 +92,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dispatcher was handed over, so `runtime.getDeadLetterQueue()` and the console's
   `/api/deadletters` read an empty in-memory buffer while the Redis stream filled.
 
+- **A registered `MessageSnifferAgent` starts with the runtime, so the console shows traffic.**
+  It was annotated `autoStart = false`: a sniffer registered through `SnifferSupport.register`,
+  or as `CLIExample` registers it, stayed stopped, and `/api/messages`, `/api/conversations` and
+  the live stream showed nothing on any transport. Its tests started it by hand. The live stream
+  also dropped every dialogue message, because `WebSocketHandler` built the event with `Map.of`,
+  which rejects the null topic.
+
+- **On Redis the console captures from telemetry, without payload.** The sniffer and
+  `ScenarioRunner` subscribe through `FilterableSubscriber`, which only the in-memory dispatcher
+  implements. Given a `MessageCaptureTelemetry` (new, `agenor-tools`) as the telemetry of the
+  runtime and of the Redis factory, both fall back to the `message.receive` and `agent.receive`
+  spans, which now also carry `message.receiver` and `conversation.id`. Partial by nature: no
+  payload, this node only, once per message. A topic message never reaches the mailbox, which
+  `docs/observability.md` claimed it did. `ConsoleCaptureRedisIT` is red without the fallback.
+
 
 ## [0.42.0] - 2026-11-23
 

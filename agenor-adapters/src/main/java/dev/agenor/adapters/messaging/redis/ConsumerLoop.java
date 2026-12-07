@@ -2,6 +2,7 @@ package dev.agenor.adapters.messaging.redis;
 
 import dev.agenor.core.MessageHandler;
 import dev.agenor.core.deadletter.DeadLetter;
+import dev.agenor.core.dialogue.DialogueMessage;
 import dev.agenor.core.telemetry.AgenorTelemetry;
 import dev.agenor.core.telemetry.SpanStatus;
 import io.lettuce.core.Consumer;
@@ -362,7 +363,10 @@ final class ConsumerLoop {
                     .setAttribute("message.id",             orEmpty(msg.id()))
                     .setAttribute("message.topic",          orEmpty(msg.topic()))
                     .setAttribute("agent.sender",           orEmpty(msg.senderId()))
+                    .setAttribute("message.receiver",       orEmpty(msg.receiverId()))
                     .setAttribute("message.correlation_id", orEmpty(msg.correlationId()))
+                    .setAttribute("conversation.id",
+                            orEmpty(msg.headers().get(DialogueMessage.CONVERSATION_ID_HEADER)))
                     .setAttribute("transport.type",         "redis")
                     .startSpan();
             try (var scope = span.makeCurrent()) {

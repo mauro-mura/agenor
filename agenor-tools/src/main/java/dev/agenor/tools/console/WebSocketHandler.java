@@ -57,7 +57,12 @@ public class WebSocketHandler implements JettyWebSocketCreator, ConsoleEventList
 
     @Override
     public void onMessageSent(String messageId, String topic, String senderId) {
-        broadcast("message.sent", Map.of("messageId", messageId, "topic", topic, "senderId", senderId));
+        // Not Map.of: a dialogue message has no topic, and Map.of rejects the null
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("messageId", messageId);
+        data.put("topic", topic);
+        data.put("senderId", senderId);
+        broadcast("message.sent", data);
     }
 
     @Override

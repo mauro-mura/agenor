@@ -289,7 +289,9 @@ public final class DefaultAgentMailbox implements AgentMailbox {
      * The receive-side span ADR-032 reserved this point for.
      *
      * <p>It is emitted here rather than in a transport because this is the only place that sees
-     * every inbound message the same way: before it, whether an arriving message was traced
+     * every message addressed to the agent the same way. A topic message is not one of them: the
+     * dispatcher hands it to the {@code @AgenorMessageHandler} subscribed to the topic, without
+     * this mailbox. Before this span, whether an arriving message was traced
      * depended on which transport delivered it — the Redis adapter emitted {@code
      * message.receive} from its consumer loop and the in-memory dispatcher emitted nothing on
      * the receive side at all. {@code agent.receive} is deliberately named apart from the
@@ -305,6 +307,7 @@ public final class DefaultAgentMailbox implements AgentMailbox {
                 .setAttribute("message.id",             orEmpty(message.id()))
                 .setAttribute("message.topic",          orEmpty(message.topic()))
                 .setAttribute("agent.sender",           orEmpty(message.senderId()))
+                .setAttribute("message.receiver",       orEmpty(message.receiverId()))
                 .setAttribute("message.correlation_id", orEmpty(message.correlationId()))
                 .setAttribute("conversation.id",
                         orEmpty(message.headers().get(DialogueMessage.CONVERSATION_ID_HEADER)))

@@ -9,6 +9,7 @@ import dev.agenor.core.messaging.Subscription;
 import dev.agenor.runtime.agent.BaseAgent;
 import dev.agenor.tools.history.MessageHistoryService;
 import dev.agenor.tools.history.MessageHistoryService.StoredMessage;
+import dev.agenor.tools.telemetry.MessageCaptureTelemetry;
 
 import java.util.List;
 import java.util.Objects;
@@ -19,6 +20,15 @@ import java.util.concurrent.CompletableFuture;
  *
  * <p>The sniffer subscribes to messages matching a configurable filter and
  * stores them in a ring buffer for later retrieval via CLI or WebConsole.
+ *
+ * <p>It subscribes through {@code FilterableSubscriber}, which only the in-memory dispatcher
+ * implements. On another transport, such as Redis, it captures through the runtime's telemetry
+ * when that is a {@link MessageCaptureTelemetry}: the messages this node receives, without
+ * their payload. With neither, it captures nothing and says so in a warning.
+ *
+ * <p>It starts with the runtime, like any registered agent. Until 0.43.0 it was annotated
+ * {@code autoStart = false}, so a sniffer registered as below never subscribed, and the
+ * console showed no traffic on any transport unless something called {@code start()} on it.
  *
  * <p>For live streaming via WebSocket, set a {@link ConsoleEventListener}:
  * <pre>{@code
@@ -46,8 +56,7 @@ import java.util.concurrent.CompletableFuture;
 @Agent(
     value = "message-sniffer",
     type = "system",
-    capabilities = {"monitoring", "message-history", "debugging"},
-    autoStart = false
+    capabilities = {"monitoring", "message-history", "debugging"}
 )
 public class MessageSnifferAgent extends BaseAgent {
 
@@ -115,8 +124,18 @@ public class MessageSnifferAgent extends BaseAgent {
     protected void onStart() {
         if (getMessageDispatcher() instanceof FilterableSubscriber fs) {
             subscription = fs.subscribeFiltered(filter, this::captureMessage);
+        } else if (getTelemetry() instanceof MessageCaptureTelemetry capture) {
+            // A remote transport: capture what this node's agents receive, without payload
+            subscription = capture.subscribe(message -> {
+                if (filter.test(message)) {
+                    captureMessage(message);
+                }
+            });
+            log.info("MessageDispatcher cannot be filtered: sniffer captures from telemetry, "
+                    + "without payload and for this node only");
         } else {
-            log.warn("MessageDispatcher does not support predicate filtering — sniffer disabled");
+            log.warn("MessageDispatcher does not support predicate filtering and the runtime's "
+                    + "telemetry is not a MessageCaptureTelemetry — sniffer disabled");
         }
         log.info("Sniffer started - filter: {}, capacity: {}",
                 filter.getClass().getSimpleName(), history.getMaxSize());

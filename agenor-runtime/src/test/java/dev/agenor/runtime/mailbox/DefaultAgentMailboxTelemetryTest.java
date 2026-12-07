@@ -68,6 +68,7 @@ class DefaultAgentMailboxTelemetryTest {
                 .containsEntry("message.id", "m-1")
                 .containsEntry("message.topic", "orders.new")
                 .containsEntry("agent.sender", "peer")
+                .containsEntry("message.receiver", "agent-a")
                 .containsEntry("message.correlation_id", "corr-1")
                 .containsEntry("mailbox.lane", "push")
                 .containsEntry("conversation.id", "");
