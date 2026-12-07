@@ -7,9 +7,16 @@ import java.io.Serial;
 /**
  * Typed exception thrown by {@link EmbeddingProvider} implementations.
  *
- * <p>Mirrors the structure of {@code LLMException}. The {@link ErrorType} enum
- * allows callers to apply provider-independent error-handling strategies
- * (e.g. exponential back-off on {@link ErrorType#RATE_LIMIT}).
+ * <p>It carries an {@link ErrorType}, so a caller can handle a failure the same way whichever
+ * provider raised it (e.g. exponential back-off on {@link ErrorType#RATE_LIMIT}). It resembles
+ * {@code LLMException} in that, and in nothing else: there is no {@code isRetryable()}, no
+ * provider, model or status code, and no factory methods. Whether to retry is the caller's
+ * decision, taken from the type; {@code LLMException} marks {@code RATE_LIMIT},
+ * {@code NETWORK} and {@code SERVER_ERROR} retryable.
+ *
+ * <p>The two providers in {@code agenor-adapters} classify through one table, and nothing in
+ * it produces {@link ErrorType#QUOTA_EXCEEDED}: an exhausted quota arrives as whatever the
+ * underlying client reports it as.
  *
  * <p>Example:
  * <pre>{@code
