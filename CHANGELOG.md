@@ -73,6 +73,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`docs/memory.md` says that `MemoryStore` applies no access control.** The page said access
+  "is controlled by the `sharedWith` set", and a reader could take `ownerId` and `sharedWith` for
+  permissions. The store keeps both and checks neither; `recallShared` and `shareMemory` are the
+  only checks, and since every agent gets the same store, a subclass using `memoryStore` reaches
+  any agent's entries. A new section says so, as do the Javadoc of `MemoryStore` and
+  `MemoryEntry`.
+
 - **Ollama receives `num_ctx`, `seed`, `think` and the other options it takes.** The adapter
   dropped `LLMRequest.additionalParameters` without a warning, so a request could not set the
   context window, and Ollama truncated a longer prompt from the start, returning no error. It

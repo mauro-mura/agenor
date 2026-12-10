@@ -78,11 +78,11 @@ MemoryEntry entry = MemoryEntry.builder("Order #12345 processed successfully")
 | Field | Type | Description |
 |-------|------|-------------|
 | `content` | `String` | Required. The actual memory text |
-| `ownerId` | `String` | Agent that created this entry |
+| `ownerId` | `String` | Agent that wrote this entry last; kept by the store, not checked by it |
 | `metadata` | `Map<String,Object>` | Key-value attributes for filtering |
 | `createdAt` | `Instant` | Auto-set to `Instant.now()` |
 | `expiresAt` | `Instant?` | Optional TTL; `null` = never expires |
-| `sharedWith` | `Set<String>` | Agent IDs with access (shared memory) |
+| `sharedWith` | `Set<String>` | Agent IDs `recallShared` lets read the entry; the store does not check it |
 | `tokenCount` | `int` | Estimated token count (for LLM use) |
 
 ### Entry access helpers
@@ -213,7 +213,7 @@ Key behaviours:
 
 ## BaseAgent Memory API
 
-`BaseAgent` provides protected convenience methods so agents do not need to interact with `MemoryStore` directly. All keys are automatically **namespaced** as `agent:<agentId>:<key>` to avoid collisions between agents.
+`BaseAgent` provides protected convenience methods so agents do not need to interact with `MemoryStore` directly. All keys are automatically **namespaced** as `agent:<agentId>:<key>` to avoid collisions between agents. The prefix keeps agents' keys apart; it does not hide one agent's entries from another (see [What MemoryStore does not enforce](#what-memorystore-does-not-enforce)).
 
 `MemoryStore` must be injected by the runtime (or set via `setMemoryStore()`) before these methods can be used. All methods throw `IllegalStateException` if no store is configured.
 
@@ -339,6 +339,19 @@ MemoryEntry entry = MemoryEntry.builder(taskResult)
     .build();
 memoryStore.store("shared:task-result", entry, MemoryScope.SHORT_TERM).join();
 ```
+
+---
+
+## What MemoryStore does not enforce
+
+`ownerId` and `sharedWith` read like permissions. The store keeps them and does not check them:
+
+- **`MemoryStore` applies no access control.** `retrieve`, `exists`, `listKeys`, `delete` and `clear` ignore `ownerId` and `sharedWith`; `search` filters by owner only when the query sets `ownerId`.
+- **Two `BaseAgent` methods are the only checks.** `recallShared` returns nothing to an agent outside `sharedWith`, and `shareMemory` refuses to replace an entry another agent owns. A call to the store bypasses both.
+- **Every agent gets the same store.** `AgenorRuntime.register` gives one `MemoryStore` to every `BaseAgent`, so a subclass that uses the protected `memoryStore` field, as the example above does, can read, replace or delete any agent's namespaced or shared entry. `listKeys` returns every agent's keys, which names the entries of the others.
+- **`ownerId` is the last writer.** `store` replaces the whole entry, owner included; only `shareMemory` refuses.
+
+Treat the two fields as labels that cooperating agents agree on, not as protection between agents that do not.
 
 ---
 
