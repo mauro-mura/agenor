@@ -9,7 +9,11 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.IntStream;
 
 import dev.agenor.core.context.AgentContext;
 import org.slf4j.Logger;
@@ -30,6 +34,7 @@ import dev.agenor.core.telemetry.AgenorTelemetry;
 import dev.agenor.core.mailbox.MailboxConfig;
 import dev.agenor.core.messaging.MessageDispatcher;
 import dev.agenor.core.memory.MemoryEntry;
+import dev.agenor.core.memory.MemoryException;
 import dev.agenor.core.memory.MemoryQuery;
 import dev.agenor.core.memory.MemoryScope;
 import dev.agenor.core.memory.MemoryStats;
@@ -82,6 +87,14 @@ import dev.agenor.runtime.mailbox.DefaultAgentMailbox;
  * @since 0.1.0
  */
 public abstract class BaseAgent implements Agent, LifecycleHooks {
+
+    /** Locks for {@link #shareMemory}, shared by every agent of the process; see {@link #shareLock}. */
+    private static final ReentrantLock[] SHARE_LOCKS = IntStream.range(0, 64)
+        .mapToObj(i -> new ReentrantLock())
+        .toArray(ReentrantLock[]::new);
+
+    /** Runs {@link #shareMemory}, which waits for its lock and for the store, on a virtual thread. */
+    private static final Executor SHARE_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
 
     protected final Logger log = LoggerFactory.getLogger(getClass());
 
@@ -1037,10 +1050,22 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * <p>Shared memories allow multiple agents to access the same information,
      * useful for orchestrated workflows and multi-agent collaboration.
      *
+     * <p>The key is shared by every agent on the store, so an entry is its owner's: if
+     * {@code shared:<key>} already exists and another agent owns it, the future fails with
+     * {@link MemoryException.ErrorType#ACCESS_DENIED} and the entry is left as it was. The owner
+     * can replace its own entry.
+     *
+     * <p>The check and the write run under one lock per key, so two agents of this process that
+     * share a new key at the same moment cannot both win: one stores, the other is refused. The
+     * lock lives in this process. A {@link MemoryStore} shared by several processes would need a
+     * conditional write, which the interface does not offer, and there two agents of different
+     * processes can still replace one another on a new key.
+     *
      * @param key the shared memory key (not namespaced)
      * @param content the memory content
      * @param agentIds the agent IDs to share with
-     * @return a future that completes when stored
+     * @return a future that completes when stored, or fails with {@link MemoryException} when
+     *         another agent owns the key
      * @throws IllegalStateException if memory store not configured
      * @since 0.6.0
      */
@@ -1055,7 +1080,24 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
             .metadata("created_by", agentId)
             .build();
 
-        return memoryStore.store("shared:" + key, entry, MemoryScope.SHORT_TERM)
+        String storeKey = "shared:" + key;
+        MemoryStore store = memoryStore;
+        return CompletableFuture.runAsync(() -> {
+                ReentrantLock lock = shareLock(store, storeKey);
+                lock.lock();
+                try {
+                    Optional<MemoryEntry> existing =
+                        store.retrieve(storeKey, MemoryScope.SHORT_TERM).join();
+                    if (existing.isPresent() && !existing.get().isOwnedBy(agentId)) {
+                        throw MemoryException.accessDenied(
+                            "shared memory '" + key + "' is owned by " + existing.get().ownerId()
+                                + ", not by " + agentId);
+                    }
+                    store.store(storeKey, entry, MemoryScope.SHORT_TERM).join();
+                } finally {
+                    lock.unlock();
+                }
+            }, SHARE_EXECUTOR)
             .whenComplete((v, ex) -> {
                 if (ex == null) {
                     log.debug("Shared memory with {} agents: key={}", agentIds.length, key);
@@ -1219,6 +1261,16 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
 
     private String namespaced(String key) {
         return memoryNamespace + key;
+    }
+
+    /**
+     * The lock {@link #shareMemory} holds between reading a shared key and writing it. The locks
+     * are a fixed set chosen by store and key, so they do not grow with the keys; two keys that
+     * fall on the same lock only wait for each other.
+     */
+    private static ReentrantLock shareLock(MemoryStore store, String storeKey) {
+        int hash = 31 * System.identityHashCode(store) + storeKey.hashCode();
+        return SHARE_LOCKS[Math.floorMod(hash, SHARE_LOCKS.length)];
     }
 
     private void ensureMemoryStore() {

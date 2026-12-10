@@ -1,15 +1,23 @@
 package dev.agenor.runtime.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import dev.agenor.core.telemetry.AgenorTelemetry;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +31,7 @@ import dev.agenor.core.AgentStatus;
 import dev.agenor.core.BehaviorScheduler;
 import dev.agenor.core.messaging.MessageDispatcher;
 import dev.agenor.core.memory.MemoryEntry;
+import dev.agenor.core.memory.MemoryException;
 import dev.agenor.core.memory.MemoryQuery;
 import dev.agenor.core.memory.MemoryScope;
 import dev.agenor.core.memory.MemoryStats;
@@ -236,6 +245,93 @@ class BaseAgentTest {
 
         assertThat(recalled).isPresent();
         assertThat(recalled.get()).isEqualTo("Processing order #123");
+    }
+
+    @Test
+    @DisplayName("Should refuse to replace a shared entry owned by another agent")
+    void testShareMemoryRefusesAnotherOwnersKey() {
+        FakeMemoryStore memoryStore = new FakeMemoryStore();
+        TestAgent owner = new TestAgent("owner", "Owner");
+        TestAgent reader = new TestAgent("reader", "Reader");
+        TestAgent other = new TestAgent("other", "Other");
+        for (TestAgent a : List.of(owner, reader, other)) {
+            a.setMemoryStore(memoryStore);
+        }
+        owner.shareMemory("plan", "v1", "reader").join();
+
+        assertThatThrownBy(() -> other.shareMemory("plan", "v2", "reader").join())
+            .isInstanceOf(CompletionException.class)
+            .cause()
+            .isInstanceOfSatisfying(MemoryException.class,
+                e -> assertThat(e.getErrorType()).isEqualTo(MemoryException.ErrorType.ACCESS_DENIED));
+
+        assertThat(owner.recallShared("plan").join()).contains("v1");
+        assertThat(reader.recallShared("plan").join()).contains("v1");
+    }
+
+    @Test
+    @DisplayName("Should let one of two agents sharing a new key at once store it, and refuse the other")
+    void testShareMemoryRaceOnNewKey() throws Exception {
+        // The first two reads, each having seen the key, wait up to 300 ms for one another. Without
+        // a lock around the read and the write, both see the key free here, and both store.
+        CyclicBarrier bothRead = new CyclicBarrier(2);
+        AtomicInteger reads = new AtomicInteger();
+        FakeMemoryStore memoryStore = new FakeMemoryStore() {
+            @Override
+            public CompletableFuture<Optional<MemoryEntry>> retrieve(String key, MemoryScope scope) {
+                Optional<MemoryEntry> seen = super.retrieve(key, scope).join();
+                if (reads.incrementAndGet() <= 2) {
+                    try {
+                        bothRead.await(300, TimeUnit.MILLISECONDS);
+                    } catch (TimeoutException | BrokenBarrierException e) {
+                        // the other read did not come: it is waiting for the lock
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return CompletableFuture.completedFuture(seen);
+            }
+        };
+        TestAgent first = new TestAgent("first", "First");
+        TestAgent second = new TestAgent("second", "Second");
+        TestAgent reader = new TestAgent("reader", "Reader");
+        List<TestAgent> writers = List.of(first, second);
+        for (TestAgent a : List.of(first, second, reader)) {
+            a.setMemoryStore(memoryStore);
+        }
+
+        List<String> outcomes;
+        try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<CompletableFuture<Void>> calls = writers.stream()
+                .map(a -> CompletableFuture
+                    .supplyAsync(() -> a.shareMemory("race", a.getAgentId(), "reader"), threads)
+                    .thenCompose(f -> f))
+                .toList();
+            outcomes = calls.stream()
+                .map(f -> f.handle((v, ex) -> ex == null ? "stored"
+                    : ex.getCause() instanceof MemoryException me ? me.getErrorType().name()
+                    : ex.toString()).join())
+                .toList();
+        }
+
+        assertThat(outcomes).containsExactlyInAnyOrder("stored", "ACCESS_DENIED");
+        String winner = writers.get(outcomes.indexOf("stored")).getAgentId();
+        assertThat(reader.recallShared("race").join()).contains(winner);
+    }
+
+    @Test
+    @DisplayName("Should let the owner replace its own shared entry")
+    void testShareMemoryOwnerCanReplace() {
+        FakeMemoryStore memoryStore = new FakeMemoryStore();
+        TestAgent owner = new TestAgent("owner", "Owner");
+        TestAgent reader = new TestAgent("reader", "Reader");
+        owner.setMemoryStore(memoryStore);
+        reader.setMemoryStore(memoryStore);
+
+        owner.shareMemory("plan", "v1", "reader").join();
+        owner.shareMemory("plan", "v2", "reader").join();
+
+        assertThat(reader.recallShared("plan").join()).contains("v2");
     }
 
     @Test
