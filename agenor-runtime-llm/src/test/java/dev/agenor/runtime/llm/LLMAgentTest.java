@@ -114,7 +114,7 @@ class LLMAgentTest {
         agent.storeFact("user-name", "Alice").join();
 
         // Then
-        MemoryEntry entry = memoryStore.retrieve("user-name", MemoryScope.LONG_TERM).join().orElse(null);
+        MemoryEntry entry = memoryStore.retrieve("agent:" + agent.getAgentId() + ":user-name", MemoryScope.LONG_TERM).join().orElse(null);
         assertThat(entry).isNotNull();
         assertThat(entry.content()).isEqualTo("Alice");
     }
@@ -125,7 +125,7 @@ class LLMAgentTest {
         agent.storeFact("preference", "coffee", Map.of("category", "drink")).join();
 
         // Then
-        MemoryEntry entry = memoryStore.retrieve("preference", MemoryScope.LONG_TERM).join().orElse(null);
+        MemoryEntry entry = memoryStore.retrieve("agent:" + agent.getAgentId() + ":preference", MemoryScope.LONG_TERM).join().orElse(null);
         assertThat(entry).isNotNull();
         assertThat(entry.metadata()).containsEntry("category", "drink");
     }

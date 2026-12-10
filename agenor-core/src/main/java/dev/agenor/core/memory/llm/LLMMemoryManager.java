@@ -152,6 +152,10 @@ public interface LLMMemoryManager {
      * ));
      * }</pre>
      *
+     * <p>The key belongs to the agent: the default implementation stores it as
+     * {@code agent:<agentId>:<key>}, so two agents on one store that remember the same key do not
+     * replace each other's entry. The key as given is kept in the entry's {@code key} metadata.
+     *
      * @param key the memory key
      * @param content the content to remember
      * @param metadata optional metadata for the memory

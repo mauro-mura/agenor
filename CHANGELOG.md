@@ -24,6 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Migration: register each model you use, once at startup:
   `ModelTokenLimits.register("gpt-4.1", 1_000_000)`.
 
+- **BREAKING: `LLMMemoryManager.remember` stores under `agent:<agentId>:<key>`, not under the key as
+  given.** The runtime gives one `MemoryStore` to every agent, so two agents that remembered
+  `"user-name"` wrote one entry: the second replaced the first and became its `ownerId`, and the
+  first agent's `retrieveRelevantContext`, which searches by `ownerId`, no longer found it. Nothing
+  logged it. `BaseAgent`'s helpers already used that namespace; the LLM path skipped it.
+  Migration: code that reads a remembered entry straight from the store asks for
+  `"agent:" + agentId + ":user-name"`. `retrieveRelevantContext` needs no change.
+
 ### Removed
 
 - **BREAKING: the ten deprecations scheduled for 0.43.0 are removed.** Each line names what

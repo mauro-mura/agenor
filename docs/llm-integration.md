@@ -392,6 +392,7 @@ List<LLMMessage> prompt = memory.getConversationHistory(
 
 // Store a long-term fact
 memory.remember("user-name", "Alice", Map.of("category", "profile")).join();
+// stored as agent:<agentId>:user-name, so another agent on the same store can use the same key
 
 // Retrieve relevant context
 List<MemoryEntry> facts = memory.retrieveRelevantContext("user preferences", 500).join();

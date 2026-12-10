@@ -282,11 +282,29 @@ class DefaultLLMMemoryManagerTest {
         manager.remember("user-name", "Alice", Map.of("category", "profile")).join();
 
         // Then - should be in memory store
-        MemoryEntry entry = memoryStore.retrieve("user-name", MemoryScope.LONG_TERM).join().orElse(null);
+        MemoryEntry entry = memoryStore.retrieve("agent:test-agent:user-name", MemoryScope.LONG_TERM).join().orElse(null);
         assertThat(entry).isNotNull();
         assertThat(entry.content()).isEqualTo("Alice");
         assertThat(entry.ownerId()).isEqualTo("test-agent");
         assertThat(entry.tokenCount()).isGreaterThan(0);
+    }
+
+    @Test
+    void remember_shouldNotCollideWithAnotherAgentOnTheSameStore() {
+        // Given - two agents, one store, the same generic key
+        var other = new DefaultLLMMemoryManager(memoryStore, tokenEstimator, "other-agent");
+
+        // When
+        manager.remember("user-name", "Alice").join();
+        other.remember("user-name", "Bob").join();
+
+        // Then - each keeps its own entry and finds it by its own context
+        assertThat(manager.retrieveRelevantContext("Alice", 1000).join())
+            .extracting(MemoryEntry::content).containsExactly("Alice");
+        assertThat(other.retrieveRelevantContext("Bob", 1000).join())
+            .extracting(MemoryEntry::content).containsExactly("Bob");
+        assertThat(memoryStore.listKeys(MemoryScope.LONG_TERM).join())
+            .containsExactlyInAnyOrder("agent:test-agent:user-name", "agent:other-agent:user-name");
     }
 
     @Test
@@ -295,7 +313,7 @@ class DefaultLLMMemoryManagerTest {
         manager.remember("fact", "The sky is blue", Map.of()).join();
 
         // Then
-        MemoryEntry entry = memoryStore.retrieve("fact", MemoryScope.LONG_TERM).join().orElse(null);
+        MemoryEntry entry = memoryStore.retrieve("agent:test-agent:fact", MemoryScope.LONG_TERM).join().orElse(null);
         assertThat(entry).isNotNull();
         assertThat(entry.tokenCount()).isEqualTo(
             tokenEstimator.estimateTokens("The sky is blue")
@@ -577,7 +595,7 @@ class DefaultLLMMemoryManagerTest {
 
         // Then
         assertThat(manager.getMessageCount()).isZero();
-        assertThat(memoryStore.retrieve("fact", MemoryScope.LONG_TERM).join()).isNotNull();  // Still there
+        assertThat(memoryStore.retrieve("agent:test-agent:fact", MemoryScope.LONG_TERM).join()).isPresent();  // Still there
     }
 
     // ========== TOKEN COUNT TESTS ==========

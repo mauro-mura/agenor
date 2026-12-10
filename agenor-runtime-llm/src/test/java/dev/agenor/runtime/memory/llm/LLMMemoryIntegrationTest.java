@@ -206,7 +206,7 @@ class LLMMemoryIntegrationTest {
         assertThat(llmMemory.getAllMessages().join()).isEmpty();
 
         // Long-term memory still accessible
-        MemoryEntry entry = memoryStore.retrieve("permanent-fact", MemoryScope.LONG_TERM).join().orElse(null);
+        MemoryEntry entry = memoryStore.retrieve("agent:" + llmMemory.getAgentId() + ":permanent-fact", MemoryScope.LONG_TERM).join().orElse(null);
         assertThat(entry).isNotNull();
         assertThat(entry.content()).isEqualTo("This is important");
     }

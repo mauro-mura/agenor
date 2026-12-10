@@ -131,7 +131,7 @@ public class DefaultLLMMemoryManager implements LLMMemoryManager {
             }
 
             MemoryEntry entry = builder.build();
-            memoryStore.store(key, entry, MemoryScope.LONG_TERM).join();
+            memoryStore.store(namespaced(key), entry, MemoryScope.LONG_TERM).join();
         });
     }
 
@@ -159,6 +159,14 @@ public class DefaultLLMMemoryManager implements LLMMemoryManager {
             List<MemoryEntry> results = memoryStore.search(memQuery).join();
             return filterByTokenBudget(results, maxTokens);
         });
+    }
+
+    /**
+     * The runtime gives one {@link MemoryStore} to every agent, so a key as given would be shared
+     * by all of them. The prefix is the one {@code BaseAgent} uses for its own helpers.
+     */
+    private String namespaced(String key) {
+        return "agent:" + agentId + ":" + key;
     }
 
     private List<MemoryEntry> filterByTokenBudget(List<MemoryEntry> entries, int maxTokens) {
