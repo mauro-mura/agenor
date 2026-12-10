@@ -18,6 +18,12 @@ import java.util.concurrent.CompletableFuture;
  * <p>All operations are asynchronous and return {@link CompletableFuture} for
  * non-blocking execution.
  *
+ * <p><b>Access control:</b> none. An implementation keeps {@link MemoryEntry#ownerId()} and
+ * {@link MemoryEntry#sharedWith()} and does not check them: {@code retrieve}, {@code exists},
+ * {@code listKeys}, {@code delete} and {@code clear} serve any caller, and {@code search} filters
+ * by owner only when the query asks it to. The runtime gives one store to every agent, and the
+ * only checks are in {@code BaseAgent.recallShared} and {@code BaseAgent.shareMemory}.
+ *
  * <p><b>Thread Safety:</b> All implementations must be thread-safe.
  *
  * <p><b>Implementation Notes:</b>

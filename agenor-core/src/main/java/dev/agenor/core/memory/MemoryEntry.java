@@ -12,8 +12,9 @@ import java.util.*;
  *   <li><b>metadata</b>: Additional attributes for filtering and organization</li>
  *   <li><b>createdAt</b>: Timestamp when the memory was created</li>
  *   <li><b>expiresAt</b>: Optional expiration time for automatic cleanup</li>
- *   <li><b>ownerId</b>: Agent that created this memory</li>
- *   <li><b>sharedWith</b>: Agents that have access to this memory</li>
+ *   <li><b>ownerId</b>: Agent that wrote this memory last</li>
+ *   <li><b>sharedWith</b>: Agents {@code BaseAgent.recallShared} lets read it; a {@link MemoryStore}
+ *       does not check it</li>
  *   <li><b>tokenCount</b>: estimated token count for LLM context</li>
  * </ul>
  *
@@ -34,8 +35,9 @@ import java.util.*;
  * @param metadata additional attributes for filtering and organization
  * @param createdAt timestamp when the memory was created
  * @param expiresAt optional expiration time for automatic cleanup
- * @param ownerId agent that created this memory
- * @param sharedWith agents that have access to this memory
+ * @param ownerId agent that wrote this memory last
+ * @param sharedWith agents {@code BaseAgent.recallShared} lets read this memory; not checked by
+ *        the store
  * @param tokenCount estimated token count for LLM context
  *
  * @since 0.6.0
