@@ -325,7 +325,9 @@ shareMemory("pipeline:result:step1", resultJson,
 Optional<String> result = recallShared("pipeline:result:step1").join();
 ```
 
-Shared entries are stored under the key `shared:<key>` in `SHORT_TERM` scope. Access is controlled by the `sharedWith` set: `recallShared` returns `Optional.empty()` for agents not in the set.
+Shared entries are stored under the key `shared:<key>` in `SHORT_TERM` scope. The key is shared by every agent on the store, so it has one owner: the agent that wrote it first. `recallShared` returns `Optional.empty()` for agents not in the `sharedWith` set, and since 0.43.0 `shareMemory` fails with `MemoryException` `ACCESS_DENIED` when another agent owns the key. The owner can replace its own entry. Give each writer its own key (`"<agentId>:plan"`) when several agents publish the same kind of entry.
+
+The read and the write run under one lock per key, so two agents that share a *new* key at the same moment cannot both win: one stores, the other gets `ACCESS_DENIED`. The lock lives in the process. Every store Agenor ships lives in one process too, so for them the check is complete; a custom `MemoryStore` shared by several processes would need a conditional write, which the interface does not offer, and there two agents of different processes can still replace one another on a new key. Only `BaseAgent.shareMemory` checks the owner: `memoryStore.store(...)` called directly, as in the example below, replaces any entry.
 
 To share with a dynamically known set of agents, use `MemoryStore` directly:
 

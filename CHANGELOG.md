@@ -32,6 +32,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Migration: code that reads a remembered entry straight from the store asks for
   `"agent:" + agentId + ":user-name"`. `retrieveRelevantContext` needs no change.
 
+- **BREAKING: `BaseAgent.shareMemory` refuses to replace a shared entry another agent owns.**
+  It wrote `shared:<key>` without reading it, so any agent using the same key replaced the
+  entry, became its owner and set its own `sharedWith`: the owner could no longer read its own
+  entry and the reader silently got the other agent's value. The call now fails with
+  `MemoryException` `ACCESS_DENIED`, which no code threw until now. The read and the write run
+  under one lock per key, so two agents sharing a new key at once cannot both win. The lock is
+  per process: a store shared by several processes would need a conditional write, which
+  `MemoryStore` does not offer.
+  Migration: give each writer its own key, such as `"<agentId>:plan"`.
+
 ### Removed
 
 - **BREAKING: the ten deprecations scheduled for 0.43.0 are removed.** Each line names what
