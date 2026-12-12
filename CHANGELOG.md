@@ -80,6 +80,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   any agent's entries. A new section says so, as do the Javadoc of `MemoryStore` and
   `MemoryEntry`.
 
+- **The memory API documents its validation rules.** Blank content is refused with
+  `IllegalArgumentException` when the entry is built, which neither `MemoryEntry` nor
+  `rememberShort`, `rememberLong` and `shareMemory` said. `MemoryStore` promised
+  `IllegalArgumentException` for an invalid key; `InMemoryStore` throws nothing and fails the
+  future with `MemoryException` `VALIDATION_ERROR`, also for a key over 255 characters, a limit
+  no page named. The Javadoc and `docs/memory.md` now say so, and the page's `validationError`
+  example no longer suggests it is the error for blank content. No behaviour changed.
+
 - **Ollama receives `num_ctx`, `seed`, `think` and the other options it takes.** The adapter
   dropped `LLMRequest.additionalParameters` without a warning, so a request could not set the
   context window, and Ollama truncated a longer prompt from the start, returning no error. It

@@ -24,6 +24,16 @@ import java.util.concurrent.CompletableFuture;
  * by owner only when the query asks it to. The runtime gives one store to every agent, and the
  * only checks are in {@code BaseAgent.recallShared} and {@code BaseAgent.shareMemory}.
  *
+ * <p><b>Keys:</b> a key is neither null nor blank. An implementation may also bound its length:
+ * {@code InMemoryStore} accepts at most 255 characters. A call with an invalid key still returns
+ * a future, and the future fails with a {@link MemoryException} of type
+ * {@link MemoryException.ErrorType#VALIDATION_ERROR}.
+ *
+ * <p><b>Failures:</b> every failure arrives in the returned future, not as an exception thrown by
+ * the call. {@code join()} throws a {@link java.util.concurrent.CompletionException} whose cause
+ * is the original exception, such as the {@code MemoryException}, and {@code exceptionally} and
+ * {@code whenComplete} receive the same {@code CompletionException}.
+ *
  * <p><b>Thread Safety:</b> All implementations must be thread-safe.
  *
  * <p><b>Implementation Notes:</b>
@@ -77,12 +87,11 @@ public interface MemoryStore {
      *
      * <p>If an entry with the same key and scope already exists, it will be replaced.
      *
-     * @param key unique identifier for this memory
+     * @param key unique identifier for this memory; see <b>Keys</b> above
      * @param entry the memory entry to store
      * @param scope the memory scope (SHORT_TERM or LONG_TERM)
-     * @return a future that completes when the entry is stored
-     * @throws MemoryException if the storage operation fails
-     * @throws IllegalArgumentException if key is null or blank
+     * @return a future that completes when the entry is stored, or fails with a
+     *         {@link MemoryException} if the key is invalid or the store fails
      */
     CompletableFuture<Void> store(String key, MemoryEntry entry, MemoryScope scope);
 
@@ -91,11 +100,10 @@ public interface MemoryStore {
      *
      * <p>Expired entries are automatically filtered out and return empty.
      *
-     * @param key the memory key
+     * @param key the memory key; see <b>Keys</b> above
      * @param scope the memory scope to search in
-     * @return a future containing the memory entry, or empty if not found
-     * @throws MemoryException if the retrieval operation fails
-     * @throws IllegalArgumentException if key is null or blank
+     * @return a future containing the memory entry, or empty if not found; it fails with a
+     *         {@link MemoryException} if the key is invalid or the store fails
      */
     CompletableFuture<Optional<MemoryEntry>> retrieve(String key, MemoryScope scope);
 
@@ -113,10 +121,9 @@ public interface MemoryStore {
      * <p>Results may be returned in any order unless the implementation
      * specifies otherwise.
      *
-     * @param query the search query parameters
-     * @return a future containing matching memory entries (may be empty)
-     * @throws MemoryException if the search operation fails
-     * @throws IllegalArgumentException if query is null
+     * @param query the search query parameters, not null
+     * @return a future containing matching memory entries (may be empty), or failing with a
+     *         {@link MemoryException} if the store fails
      */
     CompletableFuture<List<MemoryEntry>> search(MemoryQuery query);
 
@@ -126,11 +133,10 @@ public interface MemoryStore {
      * <p>If the entry does not exist, this operation completes successfully
      * without error (idempotent).
      *
-     * @param key the memory key to delete
+     * @param key the memory key to delete; see <b>Keys</b> above
      * @param scope the memory scope
-     * @return a future that completes when the entry is deleted
-     * @throws MemoryException if the deletion operation fails
-     * @throws IllegalArgumentException if key is null or blank
+     * @return a future that completes when the entry is deleted, or fails with a
+     *         {@link MemoryException} if the key is invalid or the store fails
      */
     CompletableFuture<Void> delete(String key, MemoryScope scope);
 
@@ -140,8 +146,8 @@ public interface MemoryStore {
      * <p><b>Warning:</b> This operation cannot be undone. Use with caution.
      *
      * @param scope the memory scope to clear
-     * @return a future that completes when all entries are cleared
-     * @throws MemoryException if the clear operation fails
+     * @return a future that completes when all entries are cleared, or fails with a
+     *         {@link MemoryException} if the store fails
      */
     CompletableFuture<Void> clear(MemoryScope scope);
 
@@ -152,8 +158,8 @@ public interface MemoryStore {
      * Consider using {@link #search(MemoryQuery)} with pagination instead.
      *
      * @param scope the memory scope
-     * @return a future containing all keys (may be empty)
-     * @throws MemoryException if the list operation fails
+     * @return a future containing all keys (may be empty), or failing with a
+     *         {@link MemoryException} if the store fails
      */
     CompletableFuture<List<String>> listKeys(MemoryScope scope);
 
@@ -174,10 +180,10 @@ public interface MemoryStore {
      * <p>This is more efficient than {@link #retrieve(String, MemoryScope)}
      * when only existence needs to be checked.
      *
-     * @param key the memory key
+     * @param key the memory key; see <b>Keys</b> above
      * @param scope the memory scope
-     * @return a future containing true if the entry exists and is not expired
-     * @throws MemoryException if the check operation fails
+     * @return a future containing true if the entry exists and is not expired; it fails with a
+     *         {@link MemoryException} if the key is invalid or the store fails
      */
     default CompletableFuture<Boolean> exists(String key, MemoryScope scope) {
         return retrieve(key, scope)

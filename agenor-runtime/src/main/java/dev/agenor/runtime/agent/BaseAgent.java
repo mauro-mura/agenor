@@ -941,9 +941,11 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * </ul>
      *
      * @param key the memory key (will be namespaced automatically)
-     * @param content the memory content
+     * @param content the memory content, not blank
      * @return a future that completes when stored
      * @throws IllegalStateException if memory store not configured
+     * @throws IllegalArgumentException if content is blank; thrown by the call, before the
+     *         store sees the entry
      * @since 0.6.0
      */
     protected CompletableFuture<Void> rememberShort(String key, String content) {
@@ -954,10 +956,12 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * Stores a short-term memory with expiration.
      *
      * @param key the memory key (will be namespaced automatically)
-     * @param content the memory content
+     * @param content the memory content, not blank
      * @param ttl time-to-live (null = never expires)
      * @return a future that completes when stored
      * @throws IllegalStateException if memory store not configured
+     * @throws IllegalArgumentException if content is blank; thrown by the call, before the
+     *         store sees the entry
      * @since 0.6.0
      */
     protected CompletableFuture<Void> rememberShort(String key, String content, Duration ttl) {
@@ -990,9 +994,11 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * </ul>
      *
      * @param key the memory key (will be namespaced automatically)
-     * @param content the memory content
+     * @param content the memory content, not blank
      * @return a future that completes when stored
      * @throws IllegalStateException if memory store not configured
+     * @throws IllegalArgumentException if content is blank; thrown by the call, before the
+     *         store sees the entry
      * @since 0.6.0
      */
     protected CompletableFuture<Void> rememberLong(String key, String content) {
@@ -1018,10 +1024,12 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * Stores a long-term memory with metadata.
      *
      * @param key the memory key
-     * @param content the memory content
+     * @param content the memory content, not blank
      * @param metadata additional metadata
      * @return a future that completes when stored
      * @throws IllegalStateException if memory store not configured
+     * @throws IllegalArgumentException if content is blank; thrown by the call, before the
+     *         store sees the entry
      * @since 0.6.0
      */
     protected CompletableFuture<Void> rememberLong(String key, String content,
@@ -1062,11 +1070,13 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * processes can still replace one another on a new key.
      *
      * @param key the shared memory key (not namespaced)
-     * @param content the memory content
+     * @param content the memory content, not blank
      * @param agentIds the agent IDs to share with
      * @return a future that completes when stored, or fails with {@link MemoryException} when
      *         another agent owns the key
      * @throws IllegalStateException if memory store not configured
+     * @throws IllegalArgumentException if content is blank; thrown by the call, before the
+     *         store sees the entry
      * @since 0.6.0
      */
     protected CompletableFuture<Void> shareMemory(String key, String content,

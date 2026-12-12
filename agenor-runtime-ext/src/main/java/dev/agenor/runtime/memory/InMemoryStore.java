@@ -18,6 +18,9 @@ import java.util.stream.Collectors;
  *   <li>Automatically cleans up expired entries</li>
  *   <li>Provides fast lookups and searches</li>
  *   <li>Does NOT persist to disk (volatile storage)</li>
+ *   <li>Accepts keys of at most 255 characters, and refuses null or blank ones: the returned
+ *       future fails with a {@link MemoryException} of type
+ *       {@link MemoryException.ErrorType#VALIDATION_ERROR}</li>
  * </ul>
  *
  * <p>Suitable for:
