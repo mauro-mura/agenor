@@ -152,6 +152,8 @@ public interface MemoryStore {
 
 All operations are non-blocking and return `CompletableFuture`. Implementations must be thread-safe.
 
+**Validation.** An entry's content must not be blank: `MemoryEntry.builder(...).build()` throws `IllegalArgumentException`, and so do `rememberShort`, `rememberLong` and `shareMemory`, before any store sees the entry. A store key must be neither null nor blank, and `InMemoryStore` takes at most 255 characters, counting the `agent:<agentId>:` or `shared:` prefix the `BaseAgent` methods add. An invalid key throws nothing: the returned future fails with `MemoryException` `VALIDATION_ERROR`.
+
 ### Direct usage example
 
 ```java
@@ -364,7 +366,7 @@ try {
     if (ex.getCause() instanceof MemoryException memEx) {
         switch (memEx.getErrorType()) {
             case QUOTA_EXCEEDED -> log.warn("Memory full: {}", memEx.getStoreName());
-            case VALIDATION_ERROR -> log.error("Invalid entry: {}", memEx.getMessage());
+            case VALIDATION_ERROR -> log.error("Invalid key: {}", memEx.getMessage());
             case STORAGE_ERROR   -> {
                 if (memEx.isRetryable()) retryLater();
                 else log.error("Fatal storage error", memEx);
@@ -385,7 +387,7 @@ try {
 ```java
 throw MemoryException.storageError("InMemoryStore", "disk full", ioException);
 throw MemoryException.quotaExceeded("InMemoryStore", "max 10000 entries");
-throw MemoryException.validationError("content cannot be blank");
+throw MemoryException.validationError("Key cannot be null or blank");
 throw MemoryException.accessDenied("agent not in sharedWith set");
 ```
 

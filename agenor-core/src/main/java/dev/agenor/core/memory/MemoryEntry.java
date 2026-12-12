@@ -8,7 +8,7 @@ import java.util.*;
  *
  * <p>Each entry contains:
  * <ul>
- *   <li><b>content</b>: The actual memory content (text, data, etc.)</li>
+ *   <li><b>content</b>: The actual memory content (text, data, etc.); never null or blank</li>
  *   <li><b>metadata</b>: Additional attributes for filtering and organization</li>
  *   <li><b>createdAt</b>: Timestamp when the memory was created</li>
  *   <li><b>expiresAt</b>: Optional expiration time for automatic cleanup</li>
@@ -18,7 +18,9 @@ import java.util.*;
  *   <li><b>tokenCount</b>: estimated token count for LLM context</li>
  * </ul>
  *
- * <p>Memory entries are immutable and thread-safe.
+ * <p>Memory entries are immutable and thread-safe. The content must hold at least one
+ * non-whitespace character: a blank one is refused when the entry is built, before any
+ * {@link MemoryStore} sees it.
  *
  * <p>Example usage:
  * <pre>{@code
@@ -31,7 +33,7 @@ import java.util.*;
  *     .build();
  * }</pre>
  *
- * @param content the actual memory content (text, data, etc.)
+ * @param content the actual memory content (text, data, etc.); not null, not blank
  * @param metadata additional attributes for filtering and organization
  * @param createdAt timestamp when the memory was created
  * @param expiresAt optional expiration time for automatic cleanup
@@ -54,6 +56,10 @@ public record MemoryEntry(
 
     /**
      * Compact constructor with validation and defensive copying.
+     *
+     * @throws NullPointerException if {@code content} or {@code createdAt} is null
+     * @throws IllegalArgumentException if {@code content} is blank, {@code expiresAt} is before
+     *         {@code createdAt}, or {@code tokenCount} is negative
      */
     public MemoryEntry {
         Objects.requireNonNull(content, "Content cannot be null");
@@ -134,7 +140,9 @@ public record MemoryEntry(
     /**
      * Creates a new builder for constructing memory entries.
      *
-     * @param content the memory content
+     * <p>The content is checked by {@link Builder#build()}, not here.
+     *
+     * @param content the memory content; {@code build()} refuses it if null or blank
      * @return a new builder instance
      */
     public static Builder builder(String content) {
@@ -254,6 +262,9 @@ public record MemoryEntry(
          * Builds the MemoryEntry instance.
          *
          * @return a new immutable MemoryEntry
+         * @throws NullPointerException if the content or the creation timestamp is null
+         * @throws IllegalArgumentException if the content is blank, or the expiration time is
+         *         before the creation time
          */
         public MemoryEntry build() {
             return new MemoryEntry(
