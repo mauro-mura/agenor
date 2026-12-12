@@ -88,6 +88,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no page named. The Javadoc and `docs/memory.md` now say so, and the page's `validationError`
   example no longer suggests it is the error for blank content. No behaviour changed.
 
+- **`LLMMemoryManager` names the exceptions its implementation throws.** Its Javadoc promised
+  `IllegalArgumentException` for a null argument to `addMessage`, `addMessages`,
+  `getConversationHistory`, `remember` and `retrieveRelevantContext`; `DefaultLLMMemoryManager`
+  throws `NullPointerException`, and refuses a blank key, content or query with
+  `IllegalArgumentException`, which no page said. `summarizeOldMessages` listed
+  `IllegalStateException` as thrown: it fails the future. No behaviour changed.
+
 - **Ollama receives `num_ctx`, `seed`, `think` and the other options it takes.** The adapter
   dropped `LLMRequest.additionalParameters` without a warning, so a request could not set the
   context window, and Ollama truncated a longer prompt from the start, returning no error. It
