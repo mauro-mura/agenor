@@ -95,6 +95,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `IllegalArgumentException`, which no page said. `summarizeOldMessages` listed
   `IllegalStateException` as thrown: it fails the future. No behaviour changed.
 
+- **BREAKING: `BaseAgent`'s memory methods refuse a null or blank key.** They prefix the key with
+  `agent:<agentId>:` or `shared:`, so the store never saw a blank one: `rememberShort("", …)`
+  stored under `agent:<agentId>:`, and a null key under `agent:<agentId>:null`, without a
+  warning. `rememberShort`, `rememberLong`, `shareMemory`, `recall`, `recallShared` and `forget`
+  now throw `NullPointerException` for a null key and `IllegalArgumentException` for a blank one,
+  from the call, before the store is called.
+  Migration: give each entry a non-blank key; one stored under a blank or null key is still in
+  the store, under the full prefixed key.
+
 - **Ollama receives `num_ctx`, `seed`, `think` and the other options it takes.** The adapter
   dropped `LLMRequest.additionalParameters` without a warning, so a request could not set the
   context window, and Ollama truncated a longer prompt from the start, returning no error. It

@@ -152,7 +152,7 @@ public interface MemoryStore {
 
 All operations are non-blocking and return `CompletableFuture`. Implementations must be thread-safe.
 
-**Validation.** An entry's content must not be blank: `MemoryEntry.builder(...).build()` throws `IllegalArgumentException`, and so do `rememberShort`, `rememberLong` and `shareMemory`, before any store sees the entry. A store key must be neither null nor blank, and `InMemoryStore` takes at most 255 characters, counting the `agent:<agentId>:` or `shared:` prefix the `BaseAgent` methods add. An invalid key throws nothing: the returned future fails with `MemoryException` `VALIDATION_ERROR`.
+**Validation.** An entry's content must not be blank: `MemoryEntry.builder(...).build()` throws `IllegalArgumentException`, and so do `rememberShort`, `rememberLong` and `shareMemory`, before any store sees the entry. A key must be neither null nor blank, and `InMemoryStore` takes at most 255 characters, counting the `agent:<agentId>:` or `shared:` prefix the `BaseAgent` methods add. The store throws nothing for an invalid key: the returned future fails with `MemoryException` `VALIDATION_ERROR`. The `BaseAgent` methods check the key before adding the prefix, and throw: `NullPointerException` for a null key, `IllegalArgumentException` for a blank one.
 
 ### Direct usage example
 
