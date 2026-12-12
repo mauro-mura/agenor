@@ -76,7 +76,7 @@ public interface LLMMemoryManager {
      *
      * @param message the LLM message to add
      * @return future that completes when message is stored
-     * @throws IllegalArgumentException if message is null
+     * @throws NullPointerException if message is null
      */
     CompletableFuture<Void> addMessage(LLMMessage message);
 
@@ -87,7 +87,8 @@ public interface LLMMemoryManager {
      *
      * @param messages the messages to add
      * @return future that completes when all messages are stored
-     * @throws IllegalArgumentException if messages is null or empty
+     * @throws NullPointerException if messages is null
+     * @throws IllegalArgumentException if messages is empty
      */
     CompletableFuture<Void> addMessages(List<LLMMessage> messages);
 
@@ -120,7 +121,8 @@ public interface LLMMemoryManager {
      * @param maxTokens maximum tokens for the context
      * @param strategy strategy for selecting messages
      * @return future with list of messages that fit in budget
-     * @throws IllegalArgumentException if maxTokens {@literal <=} 0 or strategy is null
+     * @throws IllegalArgumentException if maxTokens {@literal <=} 0
+     * @throws NullPointerException if strategy is null
      */
     CompletableFuture<List<LLMMessage>> getConversationHistory(
         int maxTokens,
@@ -156,11 +158,14 @@ public interface LLMMemoryManager {
      * {@code agent:<agentId>:<key>}, so two agents on one store that remember the same key do not
      * replace each other's entry. The key as given is kept in the entry's {@code key} metadata.
      *
-     * @param key the memory key
-     * @param content the content to remember
-     * @param metadata optional metadata for the memory
-     * @return future that completes when stored
-     * @throws IllegalArgumentException if key or content is null
+     * @param key the memory key, not blank
+     * @param content the content to remember, not blank
+     * @param metadata metadata for the memory, not null; may be empty
+     * @return future that completes when stored, or fails if the store refuses the entry, as
+     *         {@code InMemoryStore} does for a key over 255 characters, counting the
+     *         {@code agent:<agentId>:} prefix
+     * @throws NullPointerException if key, content or metadata is null
+     * @throws IllegalArgumentException if key or content is blank
      */
     CompletableFuture<Void> remember(
         String key,
@@ -171,9 +176,11 @@ public interface LLMMemoryManager {
     /**
      * Store important context in long-term memory without metadata.
      *
-     * @param key the memory key
-     * @param content the content to remember
+     * @param key the memory key, not blank
+     * @param content the content to remember, not blank
      * @return future that completes when stored
+     * @throws NullPointerException if key or content is null
+     * @throws IllegalArgumentException if key or content is blank
      */
     default CompletableFuture<Void> remember(String key, String content) {
         return remember(key, content, Map.of());
@@ -198,7 +205,8 @@ public interface LLMMemoryManager {
      * @param query the search query
      * @param maxTokens maximum tokens for retrieved context
      * @return future with relevant memory entries
-     * @throws IllegalArgumentException if query is null or maxTokens {@literal <=} 0
+     * @throws NullPointerException if query is null
+     * @throws IllegalArgumentException if query is blank or maxTokens {@literal <=} 0
      */
     CompletableFuture<List<MemoryEntry>> retrieveRelevantContext(
         String query,
@@ -223,9 +231,9 @@ public interface LLMMemoryManager {
      * }</pre>
      *
      * @param messagesToSummarize number of oldest messages to summarize
-     * @return future with summary text
+     * @return future with summary text; it fails with {@link IllegalStateException} if fewer
+     *         than {@code messagesToSummarize} non-system messages are there to summarize
      * @throws IllegalArgumentException if messagesToSummarize {@literal <=} 0
-     * @throws IllegalStateException if not enough messages to summarize
      */
     CompletableFuture<String> summarizeOldMessages(int messagesToSummarize);
 
