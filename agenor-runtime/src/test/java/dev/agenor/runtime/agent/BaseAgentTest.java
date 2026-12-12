@@ -398,6 +398,35 @@ class BaseAgentTest {
         assertThat(recalled2.get()).isEqualTo("value2");
     }
 
+    @Test
+    @DisplayName("Should refuse a null or blank memory key before the store sees it")
+    void testMemoryKeyValidation() {
+        FakeMemoryStore memoryStore = new FakeMemoryStore();
+        agent.setMemoryStore(memoryStore);
+
+        for (String key : new String[] {null, "", "   "}) {
+            Class<? extends Throwable> expected =
+                key == null ? NullPointerException.class : IllegalArgumentException.class;
+
+            // Thrown by the call itself: no join(), so no future is involved
+            assertThatThrownBy(() -> agent.rememberShort(key, "v")).isInstanceOf(expected);
+            assertThatThrownBy(() -> agent.rememberShort(key, "v", Duration.ofMinutes(1)))
+                .isInstanceOf(expected);
+            assertThatThrownBy(() -> agent.rememberLong(key, "v")).isInstanceOf(expected);
+            assertThatThrownBy(() -> agent.rememberLong(key, "v", Map.of("k", "v")))
+                .isInstanceOf(expected);
+            assertThatThrownBy(() -> agent.shareMemory(key, "v", "reader")).isInstanceOf(expected);
+            assertThatThrownBy(() -> agent.recall(key, MemoryScope.SHORT_TERM))
+                .isInstanceOf(expected);
+            assertThatThrownBy(() -> agent.recallShared(key)).isInstanceOf(expected);
+            assertThatThrownBy(() -> agent.forget(key, MemoryScope.SHORT_TERM))
+                .isInstanceOf(expected);
+        }
+
+        assertThat(memoryStore.listKeys(MemoryScope.SHORT_TERM).join()).isEmpty();
+        assertThat(memoryStore.listKeys(MemoryScope.LONG_TERM).join()).isEmpty();
+    }
+
     // Test agent implementation
     static class TestAgent extends BaseAgent {
         boolean startCalled = false;

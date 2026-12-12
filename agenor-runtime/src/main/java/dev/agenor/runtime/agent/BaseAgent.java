@@ -944,8 +944,9 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * @param content the memory content, not blank
      * @return a future that completes when stored
      * @throws IllegalStateException if memory store not configured
-     * @throws IllegalArgumentException if content is blank; thrown by the call, before the
-     *         store sees the entry
+     * @throws NullPointerException if key is null
+     * @throws IllegalArgumentException if key or content is blank; thrown by the call,
+     *         before the store sees the entry
      * @since 0.6.0
      */
     protected CompletableFuture<Void> rememberShort(String key, String content) {
@@ -960,12 +961,14 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * @param ttl time-to-live (null = never expires)
      * @return a future that completes when stored
      * @throws IllegalStateException if memory store not configured
-     * @throws IllegalArgumentException if content is blank; thrown by the call, before the
-     *         store sees the entry
+     * @throws NullPointerException if key is null
+     * @throws IllegalArgumentException if key or content is blank; thrown by the call,
+     *         before the store sees the entry
      * @since 0.6.0
      */
     protected CompletableFuture<Void> rememberShort(String key, String content, Duration ttl) {
         ensureMemoryStore();
+        requireKey(key);
 
         var entry = MemoryEntry.builder(content)
             .ownerId(agentId)
@@ -997,12 +1000,14 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * @param content the memory content, not blank
      * @return a future that completes when stored
      * @throws IllegalStateException if memory store not configured
-     * @throws IllegalArgumentException if content is blank; thrown by the call, before the
-     *         store sees the entry
+     * @throws NullPointerException if key is null
+     * @throws IllegalArgumentException if key or content is blank; thrown by the call,
+     *         before the store sees the entry
      * @since 0.6.0
      */
     protected CompletableFuture<Void> rememberLong(String key, String content) {
         ensureMemoryStore();
+        requireKey(key);
 
         var entry = MemoryEntry.builder(content)
             .ownerId(agentId)
@@ -1028,13 +1033,15 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * @param metadata additional metadata
      * @return a future that completes when stored
      * @throws IllegalStateException if memory store not configured
-     * @throws IllegalArgumentException if content is blank; thrown by the call, before the
-     *         store sees the entry
+     * @throws NullPointerException if key is null
+     * @throws IllegalArgumentException if key or content is blank; thrown by the call,
+     *         before the store sees the entry
      * @since 0.6.0
      */
     protected CompletableFuture<Void> rememberLong(String key, String content,
                                                     Map<String, Object> metadata) {
         ensureMemoryStore();
+        requireKey(key);
 
         var builder = MemoryEntry.builder(content)
             .ownerId(agentId)
@@ -1075,13 +1082,15 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * @return a future that completes when stored, or fails with {@link MemoryException} when
      *         another agent owns the key
      * @throws IllegalStateException if memory store not configured
-     * @throws IllegalArgumentException if content is blank; thrown by the call, before the
-     *         store sees the entry
+     * @throws NullPointerException if key is null
+     * @throws IllegalArgumentException if key or content is blank; thrown by the call,
+     *         before the store sees the entry
      * @since 0.6.0
      */
     protected CompletableFuture<Void> shareMemory(String key, String content,
                                                    String... agentIds) {
         ensureMemoryStore();
+        requireKey(key);
 
         var entry = MemoryEntry.builder(content)
             .ownerId(agentId)
@@ -1124,10 +1133,14 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * @param scope the memory scope to search in
      * @return a future containing the memory content, or empty if not found
      * @throws IllegalStateException if memory store not configured
+     * @throws NullPointerException if key is null
+     * @throws IllegalArgumentException if key is blank; thrown by the call, before the
+     *         store is called
      * @since 0.6.0
      */
     protected CompletableFuture<Optional<String>> recall(String key, MemoryScope scope) {
         ensureMemoryStore();
+        requireKey(key);
 
         return memoryStore.retrieve(namespaced(key), scope)
             .thenApply(opt -> opt.map(MemoryEntry::content))
@@ -1147,10 +1160,14 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * @param key the shared memory key (not namespaced)
      * @return a future containing the memory content, or empty if not found
      * @throws IllegalStateException if memory store not configured
+     * @throws NullPointerException if key is null
+     * @throws IllegalArgumentException if key is blank; thrown by the call, before the
+     *         store is called
      * @since 0.6.0
      */
     protected CompletableFuture<Optional<String>> recallShared(String key) {
         ensureMemoryStore();
+        requireKey(key);
 
         return memoryStore.retrieve("shared:" + key, MemoryScope.SHORT_TERM)
             .thenApply(opt -> opt.filter(e -> e.canAccess(agentId))
@@ -1217,10 +1234,14 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
      * @param scope the memory scope
      * @return a future that completes when deleted
      * @throws IllegalStateException if memory store not configured
+     * @throws NullPointerException if key is null
+     * @throws IllegalArgumentException if key is blank; thrown by the call, before the
+     *         store is called
      * @since 0.6.0
      */
     protected CompletableFuture<Void> forget(String key, MemoryScope scope) {
         ensureMemoryStore();
+        requireKey(key);
 
         return memoryStore.delete(namespaced(key), scope)
             .whenComplete((v, ex) -> {
@@ -1271,6 +1292,17 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
 
     private String namespaced(String key) {
         return memoryNamespace + key;
+    }
+
+    /**
+     * Refuses a null or blank key. The {@code agent:<agentId>:} and {@code shared:} prefixes make
+     * every key non-blank by the time the store sees it, so the store's own check cannot catch it.
+     */
+    private static void requireKey(String key) {
+        Objects.requireNonNull(key, "Memory key cannot be null");
+        if (key.isBlank()) {
+            throw new IllegalArgumentException("Memory key cannot be blank");
+        }
     }
 
     /**
