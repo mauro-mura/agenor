@@ -25,8 +25,12 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
+      # No `clean`: a hosted runner starts every job with no target/, so it removed
+      # nothing and only fetched maven-clean-plugin, the one plugin the shared Maven
+      # cache lacks, from Central, which answered 429. Put it back on a runner that
+      # keeps its workspace between jobs.
       - name: Build with Maven
-        run: mvn -B clean compile
+        run: mvn -B compile
 
       - name: Run tests and coverage
         run: mvn -B verify org.jacoco:jacoco-maven-plugin:report
