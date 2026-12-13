@@ -2,6 +2,8 @@ package dev.agenor.adapters.persistence;
 
 import dev.agenor.adapters.persistence.directory.DirectorySchemaManager;
 import dev.agenor.adapters.persistence.hitl.HitlSchemaManager;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,7 +12,14 @@ import org.junit.jupiter.api.Test;
 
 import javax.sql.DataSource;
 import java.sql.SQLException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -131,6 +140,25 @@ public abstract class SharedDatabaseMigrationContractTest {
     }
 
     @Test
+    @DisplayName("processes starting together on an empty database all come up at the first attempt")
+    void processesStartingTogether() throws Exception {
+        // A race, so several rounds, each on a database of its own; the first is this test's
+        for (int round = 0; round < CONCURRENT_ROUNDS; round++) {
+            var database = round == 0 ? dataSource : freshDatabase();
+            try {
+                var failures = startTogether(database, CONCURRENT_PROCESSES);
+
+                assertThat(failures).as("round %d", round).isEmpty();
+                assertSchemasExist(database);
+            } finally {
+                if (database != dataSource) {
+                    closeDatabase(database);
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("a location from 0.37.0 is refused before anything migrates")
     void oldLocationsRefused() {
         // Given callers that still pass the locations used up to 0.37.0, under db/migration,
@@ -147,6 +175,46 @@ public abstract class SharedDatabaseMigrationContractTest {
     }
 
     // -------------------------------------------------------------------------
+
+    private static final int CONCURRENT_ROUNDS = 20;
+    private static final int CONCURRENT_PROCESSES = 4;
+    private static final int START_SPREAD_MILLIS = 60;
+
+    /**
+     * Starts {@code processes} processes on {@code database} at once, each with a pool of its own,
+     * migrating the directory and then the HITL queue as a process starting with both does.
+     *
+     * @return what each process that failed threw
+     */
+    private List<Throwable> startTogether(DataSource database, int processes) throws Exception {
+        var pool = (HikariDataSource) database;
+        var gate = new CyclicBarrier(processes);
+        var failures = new CopyOnWriteArrayList<Throwable>();
+        var threads = new ArrayList<Thread>();
+        for (int i = 0; i < processes; i++) {
+            threads.add(Thread.ofPlatform().start(() -> {
+                var cfg = new HikariConfig();
+                cfg.setJdbcUrl(pool.getJdbcUrl());
+                cfg.setUsername(pool.getUsername());
+                cfg.setPassword(pool.getPassword());
+                cfg.setMaximumPoolSize(2);
+                try (var process = new HikariDataSource(cfg)) {
+                    gate.await(10, TimeUnit.SECONDS);
+                    // Released together, the processes stay in step and the race is rare. Within
+                    // a few tens of milliseconds, as real starts are, it shows in a few rounds
+                    Thread.sleep(ThreadLocalRandom.current().nextInt(START_SPREAD_MILLIS));
+                    new DirectorySchemaManager(process, DIRECTORY).migrate();
+                    new HitlSchemaManager(process, HITL).migrate();
+                } catch (Throwable t) {
+                    failures.add(t);
+                }
+            }));
+        }
+        for (var thread : threads) {
+            thread.join(Duration.ofSeconds(60));
+        }
+        return failures;
+    }
 
     private void migrateDirectory() {
         new DirectorySchemaManager(dataSource, DIRECTORY).migrate();
@@ -167,9 +235,13 @@ public abstract class SharedDatabaseMigrationContractTest {
     }
 
     private void assertSchemasExist() {
-        assertThat(tableExists("agenor_agents")).as("agenor_agents").isTrue();
-        assertThat(tableExists("agenor_agent_capabilities")).as("agenor_agent_capabilities").isTrue();
-        assertThat(tableExists("agenor_hitl_requests")).as("agenor_hitl_requests").isTrue();
+        assertSchemasExist(dataSource);
+    }
+
+    private static void assertSchemasExist(DataSource database) {
+        assertThat(tableExists(database, "agenor_agents")).as("agenor_agents").isTrue();
+        assertThat(tableExists(database, "agenor_agent_capabilities")).as("agenor_agent_capabilities").isTrue();
+        assertThat(tableExists(database, "agenor_hitl_requests")).as("agenor_hitl_requests").isTrue();
     }
 
     private void insertAgent(String agentId) throws SQLException {
@@ -191,7 +263,11 @@ public abstract class SharedDatabaseMigrationContractTest {
     }
 
     private boolean tableExists(String name) {
-        try (var c = dataSource.getConnection()) {
+        return tableExists(dataSource, name);
+    }
+
+    private static boolean tableExists(DataSource database, String name) {
+        try (var c = database.getConnection()) {
             var meta = c.getMetaData();
             for (var candidate : new String[]{name, name.toUpperCase(Locale.ROOT)}) {
                 try (var rs = meta.getTables(c.getCatalog(), null, candidate, new String[]{"TABLE"})) {

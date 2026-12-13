@@ -1,11 +1,12 @@
 package dev.agenor.adapters.persistence;
 
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.sql.DataSource;
-import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Locale;
 import java.util.Map;
@@ -29,6 +30,13 @@ import java.util.Map;
  *   <li>otherwise → baseline {@code 0}, and {@code V1} runs whatever else the database holds.</li>
  * </ul>
  * Once the history table exists the baseline plays no part.
+ *
+ * <p>Processes that start together on an empty database race for the history table. One creates
+ * it; another, which looked a moment before and found none, then finds the schema no longer empty
+ * and tries to baseline the table the first one is still filling, and Flyway refuses: "Unable to
+ * baseline schema history table ... as it already exists, and is empty". When a migration fails
+ * and the history table has appeared meanwhile, it runs once more, and Flyway's lock on the
+ * table makes it wait for the other process.
  *
  * <p>The migrations live under {@code db/agenor/}. Up to 0.37.0 they were under
  * {@code db/migration/}, which Spring Boot's Flyway scans recursively by default, so an
@@ -62,22 +70,37 @@ public final class SchemaMigrations {
     public static int migrate(DataSource dataSource, String location,
                               String historyTable, String markerTable) {
         requireCurrentLocation(location);
-        var config = Flyway.configure()
+        var config = configure(dataSource, location, historyTable);
+        boolean historyExisted = tableExists(dataSource, historyTable);
+        if (!historyExisted) {
+            var baseline = tableExists(dataSource, markerTable) ? "1" : "0";
+            log.info("No {} yet; {} {} → baseline at version {}", historyTable, markerTable,
+                    "1".equals(baseline) ? "exists" : "does not exist", baseline);
+            config.baselineVersion(baseline);
+        }
+        try {
+            return config.load().migrate().migrationsExecuted;
+        } catch (FlywayException e) {
+            if (historyExisted || !tableExists(dataSource, historyTable)) {
+                throw e;
+            }
+            // Most likely another process created the history table while this one was looking
+            // at the schema, and Flyway, finding the schema no longer empty, tried to baseline a
+            // table that was not its own. Now that the table exists, Flyway's lock on it makes
+            // this process wait for the other one. Any other failure fails again, and is thrown.
+            log.info("{} appeared while this process was migrating ({}); migrating again",
+                    historyTable, e.getMessage());
+            return configure(dataSource, location, historyTable).load().migrate().migrationsExecuted;
+        }
+    }
+
+    private static FluentConfiguration configure(DataSource dataSource, String location,
+                                                 String historyTable) {
+        return Flyway.configure()
                 .dataSource(dataSource)
                 .locations(location)
                 .table(historyTable)
                 .baselineOnMigrate(true);
-        try (var connection = dataSource.getConnection()) {
-            if (!tableExists(connection, historyTable)) {
-                var baseline = tableExists(connection, markerTable) ? "1" : "0";
-                log.info("No {} yet; {} {} → baseline at version {}", historyTable, markerTable,
-                        "1".equals(baseline) ? "exists" : "does not exist", baseline);
-                config.baselineVersion(baseline);
-            }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not inspect the schema before migrating " + location, e);
-        }
-        return config.load().migrate().migrationsExecuted;
     }
 
     /**
@@ -99,16 +122,20 @@ public final class SchemaMigrations {
     }
 
     /** Looks in the connection's own schema, as Flyway does, under both identifier cases. */
-    private static boolean tableExists(Connection connection, String table) throws SQLException {
-        var meta = connection.getMetaData();
-        for (var name : new String[]{table, table.toUpperCase(Locale.ROOT)}) {
-            try (var rs = meta.getTables(connection.getCatalog(), connection.getSchema(), name,
-                    new String[]{"TABLE"})) {
-                if (rs.next()) {
-                    return true;
+    private static boolean tableExists(DataSource dataSource, String table) {
+        try (var connection = dataSource.getConnection()) {
+            var meta = connection.getMetaData();
+            for (var name : new String[]{table, table.toUpperCase(Locale.ROOT)}) {
+                try (var rs = meta.getTables(connection.getCatalog(), connection.getSchema(), name,
+                        new String[]{"TABLE"})) {
+                    if (rs.next()) {
+                        return true;
+                    }
                 }
             }
+            return false;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not inspect the schema for " + table, e);
         }
-        return false;
     }
 }
