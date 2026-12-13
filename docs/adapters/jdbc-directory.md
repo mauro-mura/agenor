@@ -106,7 +106,8 @@ The migration location defaults to `classpath:db/agenor/directory` and runs
 on every `JdbcAgentDirectory.create()` call. It records itself in a history table of its own,
 `agenor_directory_schema_history`, and the HITL queue does the same in
 `agenor_hitl_schema_history`. Calling it again is idempotent, and the directory can share a
-database with the HITL queue and with your own schema, created in any order.
+database with the HITL queue and with your own schema. Your own migrations need a baseline below
+their first version when Agenor's tables may be there before them: the tip below says how.
 
 Up to 0.37.0 the location was `classpath:db/migration/agenor-directory`. That is inside Spring
 Boot's default Flyway location, which made an application's own Flyway pick Agenor's `V1` up as
@@ -119,9 +120,13 @@ without any action, because the directory finds `agenor_agents` already present.
 `flyway_schema_history` stays. Delete it by hand if your own migrations use that table.
 
 !!! tip "Your own schema next to the directory"
-    Under Spring Boot, `spring.flyway.*` needs nothing for this. The starter runs Agenor's
-    migrations after Boot's Flyway, and each keeps its own history. The rest of this tip is for a
-    Flyway you configure by hand.
+    Under Spring Boot, with one process on the database, `spring.flyway.*` needs nothing for
+    this: the starter runs Agenor's migrations after Boot's Flyway, and each keeps its own
+    history. With several processes on one database, another one can create Agenor's tables
+    first, and Boot's Flyway then refuses the schema: set `spring.flyway.baseline-on-migrate` to
+    `true` and `spring.flyway.baseline-version` to `0`, as
+    [the starter's page](../spring-boot-starter.md) shows. The rest of this tip is for a Flyway
+    you configure by hand.
 
     Give it a history table and a location of its own. Set its baseline below its first version.
     With Flyway's default baseline (1), `baselineOnMigrate` on a database that already holds

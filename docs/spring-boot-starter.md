@@ -141,9 +141,28 @@ agenor:
 The `jdbc.*` sub-section is only read when `provider=jdbc` and `agenor-adapters-persistence` is on the classpath.
 Flyway schema migration runs automatically on startup.
 
-Your application's own Flyway (`spring-boot-starter-flyway`) can use the same database with
-Boot's defaults. Agenor's migrations are outside `db/migration` and run after Boot's Flyway, and
-each schema keeps its own history table, so `spring.flyway.*` needs no setting for Agenor.
+Your application's own Flyway (`spring-boot-starter-flyway`) can use the same database. Agenor's
+migrations are outside `db/migration`, each schema keeps its own history table, and in one
+process Agenor's migrations run after Boot's Flyway. So an application that is the only process
+on its database needs no `spring.flyway.*` setting for Agenor.
+
+Several processes on one database are different. A process that starts before yours, a second
+node or a worker with only Agenor on it, may create Agenor's tables before your Boot Flyway runs.
+With Boot's defaults, that Flyway then refuses a schema that holds tables but no history of its
+own, `Found non-empty schema(s) "public" but no schema history table`, and the process does not
+start, whatever restarts it. Set the baseline below your first version, in every process that
+runs your migrations:
+
+```yaml
+spring:
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 0
+```
+
+On a database that already holds Agenor's tables, Flyway records a baseline at 0 and runs your
+`V1` and the rest. On an empty one it migrates as usual. With `baseline-on-migrate` alone, Boot's
+default `baseline-version` of 1 marks your `V1` as applied without running it, with no error.
 
 JDBC example:
 ```yaml

@@ -162,6 +162,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/knowledge.md` and the `EmbeddingException` Javadoc show, `ex.getCause() instanceof
   EmbeddingException` inside `exceptionally`, missed the first kind. The provider tests call
   `join()`, which wraps both alike; `EmbeddingFailureShapeTest` reads the future as a caller does.
+- **The starter page no longer says `spring.flyway.*` needs no setting when processes share a
+  database.** It holds for one process, where Agenor migrates after Boot's Flyway. When another
+  process has created Agenor's tables first, Boot's Flyway refuses the schema with `Found
+  non-empty schema(s) "public" but no schema history table`, and the application does not start.
+  The starter and JDBC directory pages now give `spring.flyway.baseline-on-migrate: true` and
+  `spring.flyway.baseline-version: 0`. `AgenorBootFlywayCoexistenceTest` and
+  `StarterBootFlywayPostgresIT` start an application after another process, with and without them.
 - **`McpExample`'s LLM round-trip stops after five tool rounds.** Its loop ran while the model
   asked for tools, with no bound, so a model that kept calling `list_directory` kept it running.
   It now stops at five rounds and says so, as `AIAssistantAgent` does. Like that one, this is a

@@ -1,6 +1,7 @@
 package dev.agenor.autoconfigure;
 
 import dev.agenor.adapters.persistence.directory.JdbcAgentDirectory;
+import dev.agenor.adapters.persistence.directory.JdbcDirectoryConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -69,6 +70,34 @@ class AgenorBootFlywayCoexistenceTest {
     }
 
     @Test
+    @DisplayName("Agenor's tables made by another process first: Boot's defaults refuse the schema")
+    void anotherProcessFirstWithBootDefaults() {
+        var properties = sharedDatabase("other_defaults");
+        migrateDirectoryFromAnotherProcess(properties);
+
+        // Inside one process the order holds; another process on the same database ignores it
+        runner.withPropertyValues(properties)
+                .run(ctx -> assertThat(ctx).hasFailed()
+                        .getFailure().rootCause().hasMessageContaining("no schema history table"));
+    }
+
+    @Test
+    @DisplayName("Agenor's tables made by another process first: a baseline at 0 runs the app's V1")
+    void anotherProcessFirstWithBaselineAtZero() {
+        var properties = sharedDatabase("other_baseline");
+        migrateDirectoryFromAnotherProcess(properties);
+
+        // The settings docs/spring-boot-starter.md gives for processes sharing a database
+        runner.withPropertyValues(properties)
+                .withPropertyValues("spring.flyway.baseline-on-migrate=true",
+                        "spring.flyway.baseline-version=0")
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed();
+                    assertMigrated(ctx.getBean(DataSource.class));
+                });
+    }
+
+    @Test
     @DisplayName("without spring-boot-sql on the classpath the JDBC directory still starts")
     void startsWithoutSpringBootSql() {
         new ApplicationContextRunner()
@@ -81,6 +110,15 @@ class AgenorBootFlywayCoexistenceTest {
                     assertThat(ctx).hasNotFailed();
                     assertThat(ctx).hasSingleBean(JdbcAgentDirectory.class);
                 });
+    }
+
+    /**
+     * What a process with only Agenor on it does first: the directory migrates its schema into
+     * the shared database, before this application's Boot Flyway has run.
+     */
+    private static void migrateDirectoryFromAnotherProcess(String[] sharedDatabase) {
+        var url = sharedDatabase[0].substring("spring.datasource.url=".length());
+        JdbcAgentDirectory.create(JdbcDirectoryConfig.of(url, "sa", "")).close();
     }
 
     /** The application's table, Agenor's two, and one history table per schema. */
