@@ -13,6 +13,11 @@
 # test is a line ending in `<<< FAILURE!` or `<<< ERROR!` followed by the exception. The
 # per-class summary line also ends that way and starts with `Tests run:`; it is skipped.
 #
+# The cause is every line of the exception's message, up to the first stack frame or blank line,
+# at most MAX_CAUSE_LINES of them. Only the first line used to be kept, and an AssertJ failure
+# puts nothing on it but `java.lang.AssertionError: `, with the message on the lines below: the
+# annotation named the test and said nothing about why it failed.
+#
 # It always exits 0. It runs in an `if: failure()` step inside a job that is already red, and
 # must not replace Maven's verdict with its own. Finding nothing prints nothing: a job can be
 # red for a reason that is not a test, and inventing a failure would be worse than silence.
@@ -39,42 +44,68 @@ escape() {
 
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 found=0
+MAX_CAUSE_LINES=5
 
 mapfile -t reports < <(
     find . \( -path '*/target/surefire-reports/*.txt' -o -path '*/target/failsafe-reports/*.txt' \) \
         -type f -print | sort
 )
 
+# One row in the summary and one annotation for the failure collected so far, if any.
+report_failure() {
+    [ "${#cause_lines[@]}" -gt 0 ] || return 0
+    if [ "$found" = 0 ]; then
+        {
+            echo "## Failed tests"
+            echo
+            echo "| Test | Cause |"
+            echo "|------|-------|"
+        } >>"$summary"
+    fi
+    found=$(( found + 1 ))
+    local name="${class##*.}#${method##*.}"
+    local joined
+    joined=$(printf '%s\n' "${cause_lines[@]}")
+    # A table cell holds one line: the lines are joined with spaces, and a '|' is escaped
+    local cell=${joined//$'\n'/ }
+    cell=${cell//|/\\|}
+    echo "| \`$name\` | \`$cell\` |" >>"$summary"
+    echo "::error title=$(escape "$name")::$(escape "$joined")"
+    cause_lines=()
+}
+
 for report in "${reports[@]}"; do
     class=""
-    expect_cause=0
+    collecting=0
     method=""
+    cause_lines=()
     while IFS= read -r line || [ -n "$line" ]; do
+        trimmed=${line%"${line##*[![:space:]]}"}
+        marker=0
+        if [[ $line == *"<<< FAILURE!" || $line == *"<<< ERROR!" ]]; then
+            marker=1
+        fi
+        if [ "$collecting" = 1 ]; then
+            if [ "$marker" = 1 ] || [[ $line =~ ^[[:space:]]+at[[:space:]] ]] \
+                    || { [ -z "$trimmed" ] && [ "${#cause_lines[@]}" -gt 0 ]; } \
+                    || [ "${#cause_lines[@]}" -ge "$MAX_CAUSE_LINES" ]; then
+                # The message ends at the first stack frame, blank line or next failure
+                collecting=0
+                report_failure
+            else
+                # A blank line before the message is skipped, as it always was
+                if [ -n "$trimmed" ]; then
+                    cause_lines+=("$trimmed")
+                fi
+                continue
+            fi
+        fi
         if [[ $line == "Test set: "* ]]; then
             class=${line#Test set: }
-            expect_cause=0
-        elif [[ $line == *"<<< FAILURE!" || $line == *"<<< ERROR!" ]]; then
-            if [[ $line == "Tests run:"* ]]; then
-                expect_cause=0
-            else
-                method=${line%%[[:space:]]*}
-                expect_cause=1
-            fi
-        elif [ "$expect_cause" = 1 ] && [ -n "$line" ]; then
-            expect_cause=0
-            if [ "$found" = 0 ]; then
-                {
-                    echo "## Failed tests"
-                    echo
-                    echo "| Test | Cause |"
-                    echo "|------|-------|"
-                } >>"$summary"
-            fi
-            found=$(( found + 1 ))
-            name="${class##*.}#${method##*.}"
-            cause=${line//|/\\|}
-            echo "| \`$name\` | \`$cause\` |" >>"$summary"
-            echo "::error title=$(escape "$name")::$(escape "$line")"
+        elif [ "$marker" = 1 ] && [[ $line != "Tests run:"* ]]; then
+            method=${line%%[[:space:]]*}
+            collecting=1
         fi
     done <"$report"
+    report_failure
 done
