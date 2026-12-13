@@ -163,13 +163,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   EmbeddingException` inside `exceptionally`, missed the first kind. The provider tests call
   `join()`, which wraps both alike; `EmbeddingFailureShapeTest` reads the future as a caller does.
 
-- **Processes that start together on an empty database all come up.** One created Agenor's history
-  table; another, which had found none a moment before, then saw a schema no longer empty and
-  tried to baseline that table, and failed with `Unable to baseline schema history table ... as it
-  already exists, and is empty`. Without an orchestrator to restart it, that process stayed down.
-  A migration that fails after the history table has appeared now runs once more, and waits on
-  Flyway's lock. `SharedDatabaseMigrationContractTest` starts four processes together, twenty
-  times, on H2, PostgreSQL and MySQL; it is red without the change on all three.
+- **Processes that start together on an empty PostgreSQL or MySQL database all come up.** One
+  created Agenor's history table; another, which had found none a moment before, then saw a
+  schema no longer empty and tried to baseline that table, and failed with `Unable to baseline
+  schema history table ... as it already exists, and is empty`. Without an orchestrator to restart
+  it, that process stayed down. A migration that fails after the history table has appeared now
+  runs once more, and waits on Flyway's lock. H2 has no lock that holds on an empty database, and
+  the docs say so. `SharedDatabaseMigrationIT` and its MySQL twin start four processes together,
+  twenty times; both are red without the change.
 
 - **The starter page no longer says `spring.flyway.*` needs no setting when processes share a
   database.** It holds for one process, where Agenor migrates after Boot's Flyway. When another

@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Abstract contract test: the directory and the HITL queue migrated into one database, with each
@@ -45,6 +46,16 @@ public abstract class SharedDatabaseMigrationContractTest {
 
     /** Releases what {@link #freshDatabase()} opened. */
     protected abstract void closeDatabase(DataSource dataSource);
+
+    /**
+     * Whether Flyway serializes processes migrating this database at once. On PostgreSQL and
+     * MySQL it takes a database lock; on H2 its lock is a {@code SELECT ... FOR UPDATE} on the
+     * history table, which holds nothing while the table is empty, so two processes can run the
+     * same {@code V1} together.
+     */
+    protected boolean serializesConcurrentMigrations() {
+        return true;
+    }
 
     private DataSource dataSource;
 
@@ -142,6 +153,8 @@ public abstract class SharedDatabaseMigrationContractTest {
     @Test
     @DisplayName("processes starting together on an empty database all come up at the first attempt")
     void processesStartingTogether() throws Exception {
+        assumeTrue(serializesConcurrentMigrations(),
+                "Flyway does not serialize concurrent migrations on this database");
         // A race, so several rounds, each on a database of its own; the first is this test's
         for (int round = 0; round < CONCURRENT_ROUNDS; round++) {
             var database = round == 0 ? dataSource : freshDatabase();

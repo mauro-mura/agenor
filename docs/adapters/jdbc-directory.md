@@ -105,9 +105,10 @@ Flyway manages the schema automatically. The first migration
 The migration location defaults to `classpath:db/agenor/directory` and runs
 on every `JdbcAgentDirectory.create()` call. It records itself in a history table of its own,
 `agenor_directory_schema_history`, and the HITL queue does the same in
-`agenor_hitl_schema_history`. Calling it again is idempotent, and processes that start together
-on an empty database each come up at the first attempt: one migrates, and the others wait for it
-on Flyway's lock. The directory can share a
+`agenor_hitl_schema_history`. Calling it again is idempotent. On PostgreSQL and MySQL, processes
+that start together on an empty database each come up at the first attempt: one migrates, and
+the others wait for it on Flyway's lock. H2 has no such lock while the database is empty, so
+start one process first there. The directory can share a
 database with the HITL queue and with your own schema. Your own migrations need a baseline below
 their first version when Agenor's tables may be there before them: the tip below says how.
 

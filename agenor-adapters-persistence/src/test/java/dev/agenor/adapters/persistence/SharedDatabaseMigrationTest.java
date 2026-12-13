@@ -27,4 +27,14 @@ class SharedDatabaseMigrationTest extends SharedDatabaseMigrationContractTest {
     protected void closeDatabase(DataSource dataSource) {
         ((HikariDataSource) dataSource).close();
     }
+
+    /**
+     * No: Flyway's lock on H2 holds nothing while the history table is empty, so processes
+     * starting together can run the same {@code V1} at once. H2 here is the in-process database
+     * for development and tests, which several processes do not share.
+     */
+    @Override
+    protected boolean serializesConcurrentMigrations() {
+        return false;
+    }
 }
