@@ -5,13 +5,17 @@ import dev.agenor.adapters.mcp.McpClientFactory;
 import dev.agenor.adapters.mcp.McpFunctionAdapter;
 import dev.agenor.adapters.mcp.McpToolRegistry;
 import dev.agenor.core.llm.FunctionCall;
+import dev.agenor.core.llm.FunctionDefinition;
 import dev.agenor.core.llm.LLMMessage;
+import dev.agenor.core.llm.LLMProvider;
 import dev.agenor.core.llm.LLMRequest;
 import dev.agenor.core.llm.LLMResponse;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 
 /**
  * MCP Adapter example — connects to a filesystem MCP server via Docker.
@@ -41,6 +45,9 @@ public class McpExample {
     private static final String ROOT    = System.getProperty("mcp.root", "/tmp");
     private static final String IMAGE   = "node:22-alpine";
     private static final String PACKAGE = "@modelcontextprotocol/server-filesystem";
+
+    /** Upper bound on consecutive tool-calling rounds in the LLM round-trip. */
+    static final int MAX_TOOL_ROUNDS = 5;
 
     public static void main(String[] args) throws Exception {
         System.out.println("=== Agenor MCP Adapter Example ===");
@@ -109,30 +116,51 @@ public class McpExample {
                 "You have filesystem access via tools. Use them to answer the user."));
         history.add(LLMMessage.user("List the contents of " + ROOT + "."));
 
-        LLMRequest.Builder requestBuilder = LLMRequest.builder().model(model)
-                .maxTokens(512);
-        functions.forEach(requestBuilder::addFunction);
+        String answer = runToolLoop(provider, model, functions, history, adapter::execute);
 
-        LLMResponse response = provider.chat(
-                requestBuilder.messages(history).build()).get();
+        System.out.println("\nLLM response:");
+        System.out.println(answer);
+    }
 
-        // Tool-call loop
-        while (response.hasFunctionCalls()) {
+    /**
+     * Sends the request, runs every tool call the model asks for, sends the results back, and
+     * repeats until the model answers in text or {@link #MAX_TOOL_ROUNDS} rounds have run.
+     *
+     * <p>The bound is what keeps a model that never stops calling tools, which small local models
+     * sometimes do, from keeping the loop running forever.
+     *
+     * @return the model's answer, or a sentence saying the budget ran out
+     */
+    static String runToolLoop(LLMProvider provider, String model, List<FunctionDefinition> functions,
+                              List<LLMMessage> history,
+                              Function<FunctionCall, CompletableFuture<LLMMessage>> execute)
+            throws Exception {
+        LLMResponse response = provider.chat(request(model, functions, history)).get();
+
+        for (int round = 0; response.hasFunctionCalls(); round++) {
+            if (round >= MAX_TOOL_ROUNDS) {
+                return "I could not finish: the request needed more than " + MAX_TOOL_ROUNDS
+                        + " tool rounds.";
+            }
             history.add(LLMMessage.assistant(response.content(), response.functionCalls()));
 
             for (FunctionCall call : response.functionCalls()) {
                 System.out.printf("  → calling %s%n", call.name());
-                LLMMessage toolResult = adapter.execute(call).get();
-                history.add(toolResult);
+                history.add(execute.apply(call).get());
             }
 
-            LLMRequest.Builder nextBuilder = LLMRequest.builder().model(model).maxTokens(512);
-            functions.forEach(nextBuilder::addFunction);
-            response = provider.chat(nextBuilder.messages(history).build()).get();
+            // Every request carries the functions: the model may ask for another tool
+            response = provider.chat(request(model, functions, history)).get();
         }
 
-        System.out.println("\nLLM response:");
-        System.out.println(response.content());
+        return response.content();
+    }
+
+    private static LLMRequest request(String model, List<FunctionDefinition> functions,
+                                      List<LLMMessage> history) {
+        LLMRequest.Builder builder = LLMRequest.builder().model(model).maxTokens(512);
+        functions.forEach(builder::addFunction);
+        return builder.messages(history).build();
     }
 
     // -------------------------------------------------------------------------

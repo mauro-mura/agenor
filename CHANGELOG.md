@@ -162,6 +162,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/knowledge.md` and the `EmbeddingException` Javadoc show, `ex.getCause() instanceof
   EmbeddingException` inside `exceptionally`, missed the first kind. The provider tests call
   `join()`, which wraps both alike; `EmbeddingFailureShapeTest` reads the future as a caller does.
+- **`McpExample`'s LLM round-trip stops after five tool rounds.** Its loop ran while the model
+  asked for tools, with no bound, so a model that kept calling `list_directory` kept it running.
+  It now stops at five rounds and says so, as `AIAssistantAgent` does. Like that one, this is a
+  loop in the example, not a tool loop in the framework: issue #7 records the two.
+  `McpExampleTest` is red on the unbounded loop.
 
 
 ## [0.42.0] - 2026-11-23
