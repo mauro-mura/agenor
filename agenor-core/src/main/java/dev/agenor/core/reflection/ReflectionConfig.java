@@ -4,7 +4,8 @@ package dev.agenor.core.reflection;
  * Configuration for the Generate → Critique → Revise reflection loop.
  *
  * <p>Pass an instance of this record to {@link ReflectionStrategy#critique} to control
- * iteration limits, quality thresholds, and the critique prompt template.
+ * the quality threshold and the critique instructions. One call to {@code critique} makes one
+ * critique: the loop is the caller's, and {@link #maxIterations()} is the bound it should use.
  *
  * <p>Use {@link #defaults()} for sensible out-of-the-box settings, or construct a
  * custom instance when fine-grained control is needed:
@@ -13,21 +14,32 @@ package dev.agenor.core.reflection;
  * // Default: 2 iterations, threshold 0.8, built-in critique prompt
  * ReflectionConfig config = ReflectionConfig.defaults();
  *
- * // Custom: stricter quality bar, more iterations, domain-specific prompt
+ * // Custom: stricter quality bar, more iterations, domain-specific instructions
  * ReflectionConfig config = new ReflectionConfig(
  *     3,
  *     0.9,
- *     "Evaluate the following output for factual accuracy and completeness. " +
- *     "Reply with 'score: X.X' and detailed feedback.");
+ *     "Evaluate the output for factual accuracy and completeness. " +
+ *     "Reply with detailed feedback, then 'score: X.X' on the last line.");
+ *
+ * String output = generate(task);
+ * for (int i = 0; i < config.maxIterations(); i++) {
+ *     CritiqueResult critique = strategy.critique(output, task, config).join();
+ *     if (!critique.shouldRevise()) {
+ *         break;
+ *     }
+ *     output = revise(output, critique.feedback());
+ * }
  * }</pre>
  *
- * @param maxIterations  maximum number of revise cycles before returning the best result
- *                       so far; must be {@code >= 1}
+ * @param maxIterations  how many critique-and-revise rounds the caller's loop should run at
+ *                       most; must be {@code >= 1}. No framework code reads it: a
+ *                       {@link ReflectionStrategy} makes one critique per call
  * @param scoreThreshold minimum {@link CritiqueResult#score()} for early stop;
  *                       must be in {@code [0.0, 1.0]}
- * @param critiquePrompt custom prompt template sent to the LLM during critique, or
- *                       {@code null} to use the default template defined in
- *                       {@code DefaultReflectionStrategy}
+ * @param critiquePrompt instructions for the critique, sent in place of the default ones, or
+ *                       {@code null} to use the default prompt defined in
+ *                       {@code DefaultReflectionStrategy}. It is not a template: the task and
+ *                       the output are appended after it, so it should not repeat them
  *
  * @see ReflectionStrategy
  * @see CritiqueResult

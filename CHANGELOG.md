@@ -73,6 +73,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A custom critique prompt is followed by the task and the output.** `DefaultReflectionStrategy`
+  sent `ReflectionConfig.critiquePrompt` alone, so the model never saw what it was asked to
+  critique, and the score it returned still decided `shouldRevise`. The task and the output now
+  follow the custom text, in the form the default prompt uses; the text is not a template, so a
+  `%` in it is sent as written. A prompt that already carried the output now sends it twice:
+  keep only the instructions in it. `ReflectionConfig`'s Javadoc also says that nothing in the
+  framework reads `maxIterations`: `critique` makes one critique, and the value bounds the
+  caller's loop, as its example now shows.
+
 - **`docs/memory.md` says that `MemoryStore` applies no access control.** The page said access
   "is controlled by the `sharedWith` set", and a reader could take `ownerId` and `sharedWith` for
   permissions. The store keeps both and checks neither; `recallShared` and `shareMemory` are the

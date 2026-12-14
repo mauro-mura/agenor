@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -21,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -170,14 +172,46 @@ class DefaultReflectionStrategyTest {
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("custom critiquePrompt is forwarded to LLM as-is")
-    void customPrompt_usedVerbatim() {
+    @DisplayName("custom critiquePrompt is followed by the task and the output")
+    void customPrompt_followedByTaskAndOutput() {
         ReflectionConfig config = new ReflectionConfig(2, 0.8, "Custom prompt for evaluation.");
         mockLlmResponse("Looks good. score: 0.9");
 
-        CritiqueResult result = strategy.critique("output", "task", config).join();
+        CritiqueResult result = strategy.critique("the output", "the task", config).join();
 
         assertThat(result.shouldRevise()).isFalse();
+        String sent = sentPrompt();
+        assertThat(sent).startsWith("Custom prompt for evaluation.");
+        assertThat(sent).contains("Task: the task");
+        assertThat(sent).contains("Output to evaluate:\nthe output");
+        assertThat(sent.indexOf("the task")).isLessThan(sent.indexOf("the output"));
+    }
+
+    @Test
+    @DisplayName("a % in a custom critiquePrompt or in the output is sent unchanged")
+    void customPrompt_percentSignIsNotAFormatDirective() {
+        ReflectionConfig config =
+                new ReflectionConfig(2, 0.8, "Penalise anything under 50%s accuracy.");
+        mockLlmResponse("score: 0.9");
+
+        strategy.critique("100% done", "task", config).join();
+
+        assertThat(sentPrompt())
+                .startsWith("Penalise anything under 50%s accuracy.")
+                .contains("100% done");
+    }
+
+    @Test
+    @DisplayName("default prompt carries the task and the output")
+    void defaultPrompt_carriesTaskAndOutput() {
+        mockLlmResponse("score: 0.9");
+
+        strategy.critique("the output", "the task", ReflectionConfig.defaults()).join();
+
+        assertThat(sentPrompt())
+                .startsWith("You are a quality evaluator.")
+                .contains("Task: the task")
+                .contains("Output to evaluate:\nthe output");
     }
 
     // -------------------------------------------------------------------------
@@ -238,5 +272,11 @@ class DefaultReflectionStrategyTest {
                 .build();
         when(llmProvider.chat(any(LLMRequest.class)))
                 .thenReturn(CompletableFuture.completedFuture(response));
+    }
+
+    private String sentPrompt() {
+        ArgumentCaptor<LLMRequest> captor = ArgumentCaptor.forClass(LLMRequest.class);
+        verify(llmProvider).chat(captor.capture());
+        return captor.getValue().messages().getFirst().content();
     }
 }

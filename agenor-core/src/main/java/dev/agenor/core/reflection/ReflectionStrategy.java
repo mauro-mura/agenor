@@ -32,7 +32,9 @@ public interface ReflectionStrategy {
      *
      * @param originalOutput the text produced by the agent that should be evaluated (non-null)
      * @param task           the original task or prompt that produced the output (non-null)
-     * @param config         reflection parameters controlling thresholds and iteration limits (non-null)
+     * @param config         reflection parameters: the threshold and the critique
+     *                       instructions (non-null); its {@code maxIterations} bounds the
+     *                       caller's loop, not this call
      * @return a future that resolves to a {@link CritiqueResult}; never {@code null}
      */
     CompletableFuture<CritiqueResult> critique(

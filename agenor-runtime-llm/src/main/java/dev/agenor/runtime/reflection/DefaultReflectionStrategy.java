@@ -15,9 +15,12 @@ import java.util.regex.Pattern;
 /**
  * Default {@link ReflectionStrategy} implementation backed by an {@link LLMProvider}.
  *
- * <p>Builds a critique prompt (custom or {@link #DEFAULT_CRITIQUE_PROMPT}), calls
- * {@link LLMProvider#chat} to obtain structured feedback, then parses the quality
- * score from the response text using the pattern {@code score: X.X}.
+ * <p>Builds a critique prompt, calls {@link LLMProvider#chat} to obtain structured feedback,
+ * then parses the quality score from the response text using the pattern {@code score: X.X}.
+ * The prompt is {@link #DEFAULT_CRITIQUE_PROMPT} with the task and the output filled in, or,
+ * when {@link ReflectionConfig#critiquePrompt()} is set, that text followed by the task and the
+ * output. A custom prompt replaces the instructions, not the material to critique, so it should
+ * ask for the {@code score: X.X} line itself.
  *
  * <p>Score parsing rules:
  * <ul>
@@ -98,9 +101,16 @@ public class DefaultReflectionStrategy implements ReflectionStrategy {
     // Internal helpers
     // -------------------------------------------------------------------------
 
+    /**
+     * A custom prompt is an instruction, not a template: the task and the output follow it in
+     * the same form the default prompt uses. Concatenation rather than {@code String.format}, so
+     * a {@code %} in the custom text is sent as written.
+     */
     private String buildPrompt(String output, String task, ReflectionConfig config) {
         if (config.hasCustomPrompt()) {
-            return config.critiquePrompt();
+            return config.critiquePrompt()
+                    + "\n\nTask: " + task
+                    + "\n\nOutput to evaluate:\n" + output;
         }
         return String.format(DEFAULT_CRITIQUE_PROMPT, task, output);
     }
