@@ -457,7 +457,19 @@ public abstract class BaseAgent implements Agent, LifecycleHooks {
     }
 
     /**
-     * Method for AgentFactory to set descriptor
+     * Sets the descriptor this agent registers with.
+     *
+     * <p>{@code AgentFactory} and {@code AgenorRuntime.registerAgent} call it with the descriptor
+     * they built for this agent; the runtime's carries the endpoint at which other nodes reach
+     * it. {@link #start()} registers the agent again from this copy, so whatever it lacks is
+     * erased from the directory.
+     *
+     * <p>An override that changes a field, such as capabilities known only at run time, should
+     * derive the new descriptor from the one it receives. A descriptor built by hand has no
+     * endpoint: on a networked transport the agent is then listed in the directory and cannot
+     * be reached, with no error on either side.
+     *
+     * @param descriptor the descriptor to register with
      */
     public void setAgentDescriptor(AgentDescriptor descriptor) {
         this.agentDescriptor = descriptor;
