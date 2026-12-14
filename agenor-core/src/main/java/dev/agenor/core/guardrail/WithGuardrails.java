@@ -18,6 +18,11 @@ import java.lang.annotation.Target;
  * Both approaches can be combined: the annotation-derived chain is extended with any
  * programmatically registered guardrails.
  *
+ * <p>The annotation declares the chain; it does not apply it. {@code LLMAgent} makes no LLM
+ * call of its own, so the subclass calls {@code applyInputGuardrails} on the text before its
+ * provider call and {@code applyOutputGuardrails} on the reply after it. A call that skips them
+ * reaches the provider, and the caller, unchecked, and nothing reports it.
+ *
  * <p>Example:
  * <pre>{@code
  * @WithGuardrails(
@@ -39,14 +44,14 @@ import java.lang.annotation.Target;
 public @interface WithGuardrails {
 
     /**
-     * Input guardrail classes to apply before the LLM call, in declaration order.
-     * Each class must have a public no-arg constructor.
+     * Input guardrail classes, in declaration order, run by {@code applyInputGuardrails}, which
+     * the subclass calls before its LLM call. Each class must have a public no-arg constructor.
      */
     Class<? extends InputGuardrail>[] input() default {};
 
     /**
-     * Output guardrail classes to apply after the LLM call, in declaration order.
-     * Each class must have a public no-arg constructor.
+     * Output guardrail classes, in declaration order, run by {@code applyOutputGuardrails}, which
+     * the subclass calls after its LLM call. Each class must have a public no-arg constructor.
      */
     Class<? extends OutputGuardrail>[] output() default {};
 }
