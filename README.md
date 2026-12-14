@@ -42,8 +42,7 @@ mvn exec:java -pl agenor-examples \
 
 Every experiment ends up as an article: it starts from a question, answers it with code at a
 tagged release of Agenor, and says what did not work as well as what did. They are published on
-[Foojay](https://foojay.io/today/author/mauro-mura/) and announced on
-[{bit Autonomi}](https://bitautonomi.substack.com), the maintainer's blog.
+[Foojay](https://foojay.io/today/author/mauro-mura/).
 
 ## 🔍 Applications built on it
 
@@ -321,7 +320,7 @@ Apache License 2.0 - see [LICENSE](LICENSE) file for details.
 
 - 🐛 Issues: [GitHub Issues](https://github.com/mauro-mura/agenor/issues)
 - 💬 Questions and ideas: [GitHub Discussions](https://github.com/mauro-mura/agenor/discussions)
-- 📝 Articles: [{bit Autonomi}](https://bitautonomi.substack.com), the maintainer's blog
+- 📝 Articles: [Foojay](https://foojay.io/today/author/mauro-mura/), the maintainer's author page
 
 ## 🤖 Development
 
