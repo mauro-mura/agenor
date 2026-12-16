@@ -130,9 +130,8 @@ public interface LLMProvider {
     /**
      * Get the default model for this provider.
      *
-     * <p>Returns a reasonable default model that can be used if the user
-     * doesn't specify one. This should be a balanced model that works well
-     * for general purposes.
+     * <p>This is the model a request naming none reaches: the one the provider was
+     * built with, or the provider's own default when it was built without one.
      *
      * @return the default model name, or null if no default is available
      */

@@ -21,9 +21,8 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code llm.model} names the model that answered. A request that names no model is answered by
- * the model the provider was built with, which {@code getDefaultModel()} does not report: it is
- * each provider class's own default, so a span labelled from it named a model nobody called.
+ * {@code llm.model} names the model that answered. {@code getDefaultModel()} is only what a
+ * provider says it will use, and a span labelled from it can name a model nobody called.
  */
 class InstrumentedLLMProviderTelemetryTest {
 
@@ -51,7 +50,7 @@ class InstrumentedLLMProviderTelemetryTest {
                 .containsEntry("llm.model", "configured");
     }
 
-    /** Built with {@code configured}; its class default is something else, as in every adapter. */
+    /** Answers with {@code configured} while reporting another default. */
     static class ConfiguredProvider implements LLMProvider {
 
         @Override

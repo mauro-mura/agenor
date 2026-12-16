@@ -497,11 +497,11 @@ first time it is asked for that model's context window, naming the `register` ca
 it; register the real limit once and the warning does not repeat.
 
 A model is named by its string id (`LLMRequest.builder().model("gpt-5")`), and each provider's
-`getDefaultModel()` names one when none is given. Up to 0.42.0 each provider also had a `Models`
+`getDefaultModel()` names the one used when none is given: the provider's `modelName`. Up to 0.42.0 each provider also had a `Models`
 enum; it was removed in 0.43.0, because a public enum of model constants goes stale the day the
 vendor ships a model it does not list, and removing a retired constant breaks the API.
 `getAvailableModels()` is not a live query against the provider's API: since 0.43.0 it returns
-only the provider's default model, and any other model can still be requested by name.
+only that model, and any other model can still be requested by name.
 
 ### Injecting LLMMemoryManager into the runtime
 

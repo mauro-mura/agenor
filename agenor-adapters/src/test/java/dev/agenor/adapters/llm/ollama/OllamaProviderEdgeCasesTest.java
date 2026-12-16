@@ -379,7 +379,7 @@ class OllamaProviderEdgeCasesTest {
 
             assertNotNull(provider);
             assertEquals("Ollama", provider.getProviderName());
-            assertEquals("llama3.2", provider.getDefaultModel());
+            assertEquals("mistral", provider.getDefaultModel());
         }
 
         @Test
