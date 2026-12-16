@@ -28,8 +28,8 @@ import java.util.function.Consumer;
  *
  * <p>{@code llm.model} is the model that answered: the response's, or the last chunk's that
  * names one. It is set at the start from the request or {@link LLMProvider#getDefaultModel()}
- * only so that a failed call carries a label; that default is the provider class's own, not the
- * model the provider was built with, which is the one a request naming no model reaches.
+ * only so that a failed call carries a label; the response wins because a provider may answer
+ * with a more specific id than the one asked for.
  *
  * <p>When telemetry is {@link AgenorTelemetry#noop()}, this decorator adds no overhead
  * beyond a single interface dispatch.

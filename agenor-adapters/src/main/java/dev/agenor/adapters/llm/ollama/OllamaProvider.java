@@ -202,7 +202,7 @@ public class OllamaProvider implements LLMProvider {
     @Override
     public CompletableFuture<List<String>> getAvailableModels() {
         return CompletableFuture.completedFuture(
-            List.of(DEFAULT_MODEL)
+            List.of(modelName)
         );
     }
 
@@ -224,7 +224,7 @@ public class OllamaProvider implements LLMProvider {
     }
 
     @Override
-    public String getDefaultModel() { return DEFAULT_MODEL; }
+    public String getDefaultModel() { return modelName; }
 
     private List<ChatMessage> convertMessages(List<LLMMessage> messages) {
         return messages.stream()

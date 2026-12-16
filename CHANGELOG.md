@@ -47,8 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING: the ten deprecations scheduled for 0.43.0 are removed.** Each line names what
   replaces it:
   - `OpenAIProvider.Models`, `AnthropicProvider.Models`, `OllamaProvider.Models`, and the
-    builders' `modelName(Models)`: the model's string id, `modelName("gpt-4.1")`. The context
-    windows they carried are still registered, and `getAvailableModels()` lists the same ids.
+    builders' `modelName(Models)`: the model's string id, `modelName("gpt-4.1")`.
   - `LLMMessage.function(String, String)`: `LLMMessage.function(FunctionCall, String)`.
   - `LLMResponse.isComplete()` and `StreamingChunk.isComplete()`: `"stop".equals(finishReason())`.
   - `DialogueA2AConverter.mapPerformativeToTaskState`: nothing; an `AgentExecutor` ends a task
@@ -72,6 +71,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   starter.
 
 ### Fixed
+
+- **`getDefaultModel()` returns the model the provider was built with.** The OpenAI, Anthropic and
+  Ollama adapters returned their class default whatever `modelName` said, so code that copied it
+  into a request, as `McpExample` and `CustomerSupportExample` do, called that model instead: with
+  `OLLAMA_MODEL` set, the example still asked for `llama3.2`. `getAvailableModels()` returns the
+  same configured model. A provider built without `modelName` reports what it did before.
 
 - **A custom critique prompt is followed by the task and the output.** `DefaultReflectionStrategy`
   sent `ReflectionConfig.critiquePrompt` alone, so the model never saw what it was asked to

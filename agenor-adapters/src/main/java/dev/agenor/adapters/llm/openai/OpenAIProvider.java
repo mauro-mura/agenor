@@ -195,7 +195,7 @@ public class OpenAIProvider implements LLMProvider {
     @Override
     public CompletableFuture<List<String>> getAvailableModels() {
         return CompletableFuture.completedFuture(
-            List.of(DEFAULT_MODEL)
+            List.of(modelName)
         );
     }
 
@@ -205,7 +205,7 @@ public class OpenAIProvider implements LLMProvider {
     }
 
     @Override
-    public String getDefaultModel() { return DEFAULT_MODEL; }
+    public String getDefaultModel() { return modelName; }
 
 
     // ========================================================================
