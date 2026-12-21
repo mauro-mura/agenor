@@ -47,26 +47,24 @@ var registry = new McpToolRegistry(mcpClient);
 // 3 — adapter: McpTool → FunctionDefinition / FunctionCall → LLMMessage
 var adapter = new McpFunctionAdapter(registry);
  
-// 4 — build function list and attach to LLM request
+// 4 — the functions to offer the model
 List<FunctionDefinition> functions = adapter.buildFunctionDefinitions().get();
  
-LLMRequest.Builder builder = LLMRequest.builder()
-        .maxTokens(512);
-functions.forEach(builder::addFunction);
-builder.addMessage(LLMMessage.user("List /tmp"));
- 
-// 5 — tool-call loop
-LLMResponse response = provider.chat(builder.build()).get();
-while (response.hasFunctionCalls()) {
-    history.add(LLMMessage.assistant(response.content(), response.functionCalls()));
-    for (FunctionCall call : response.functionCalls()) {
-        history.add(adapter.execute(call).get());
-    }
-    response = provider.chat(/* next request with history */).get();
-}
+// 5 — ask, run the tools the model calls, ask again with the results, until it answers
+var loop = new ToolLoop(provider, functions, adapter::execute);
+var turn = loop.run(LLMRequest.builder()
+        .maxTokens(512)
+        .userMessage("List /tmp")
+        .build()).get();
+System.out.println(turn.response().content());
  
 mcpClient.close();
 ```
+
+`ToolLoop` is in `agenor-runtime-llm`; its limits and what it does when a tool fails are in the
+[LLM Integration Guide](../llm-integration.md#let-toolloop-run-the-calls). Filter `functions` to
+offer fewer tools: the loop also refuses a call to a tool that is not in the list, which
+`adapter.execute` on its own would run.
  
 ---
  
@@ -149,16 +147,16 @@ Requires Docker:
 ```bash
 # Tool listing + direct call
 mvn exec:java -pl agenor-examples \
-    -Dexec.mainClass=dev.agenor.examples.McpExample
+    -Dexec.mainClass=dev.agenor.examples.mcp.McpExample
  
 # With LLM round-trip
 export ANTHROPIC_API_KEY=sk-ant-...
 mvn exec:java -pl agenor-examples \
-    -Dexec.mainClass=dev.agenor.examples.McpExample
+    -Dexec.mainClass=dev.agenor.examples.mcp.McpExample
  
 # Custom root directory
 mvn exec:java -pl agenor-examples \
-    -Dexec.mainClass=dev.agenor.examples.McpExample \
+    -Dexec.mainClass=dev.agenor.examples.mcp.McpExample \
     -Dmcp.root=/path/to/dir
 ```
  

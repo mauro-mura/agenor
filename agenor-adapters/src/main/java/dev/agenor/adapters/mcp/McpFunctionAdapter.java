@@ -39,11 +39,9 @@ import java.util.concurrent.CompletableFuture;
  *   // Build tool list for the LLM request
  *   List&lt;FunctionDefinition&gt; functions = adapter.buildFunctionDefinitions().get();
  *
- *   // After LLM returns a function call
- *   for (FunctionCall call : response.functionCalls()) {
- *       LLMMessage result = adapter.execute(call).get();
- *       history.add(result);
- *   }
+ *   // ToolLoop, in agenor-runtime-llm, runs the calls the model asks for
+ *   ToolLoop loop = new ToolLoop(provider, functions, adapter::execute);
+ *   String answer = loop.run(request).get().response().content();
  * </pre>
  */
 public class McpFunctionAdapter {

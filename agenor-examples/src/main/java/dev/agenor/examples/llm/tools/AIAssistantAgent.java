@@ -2,12 +2,15 @@ package dev.agenor.examples.llm.tools;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ThreadLocalRandom;
 
 import dev.agenor.core.annotations.AgenorMessageHandler;
@@ -21,8 +24,8 @@ import dev.agenor.core.llm.FunctionDefinition;
 import dev.agenor.core.llm.LLMMessage;
 import dev.agenor.core.llm.LLMProvider;
 import dev.agenor.core.llm.LLMRequest;
-import dev.agenor.core.llm.LLMResponse;
 import dev.agenor.runtime.agent.BaseAgent;
+import dev.agenor.runtime.llm.ToolLoop;
 
 /**
  * AI Assistant Agent with LLM function calling capabilities.
@@ -46,14 +49,14 @@ public class AIAssistantAgent extends BaseAgent {
 
     private static final Logger log = LoggerFactory.getLogger(AIAssistantAgent.class);
 
-    private final LLMProvider llmProvider;
     private final ToolRegistry toolRegistry;
-    private final List<FunctionDefinition> functions;
-    private final List<LLMMessage> conversationHistory;
-    private final int maxHistorySize = 20;
+    private final ToolLoop toolLoop;
 
-    /** Upper bound on consecutive tool-calling rounds in one turn. */
-    static final int MAX_TOOL_ROUNDS = 5;
+    /** The finished turns, oldest first, each one the question and all that followed. */
+    private final Deque<List<LLMMessage>> turns = new ArrayDeque<>();
+
+    /** How many messages the history keeps, unless the last turn alone has more. */
+    static final int MAX_HISTORY_SIZE = 20;
 
     /**
      * Constructor with dependency injection.
@@ -62,14 +65,13 @@ public class AIAssistantAgent extends BaseAgent {
      */
     public AIAssistantAgent(LLMProvider llmProvider) {
         super("ai-assistant", "AI Assistant Agent");
-        this.llmProvider = Objects.requireNonNull(llmProvider, "LLM provider cannot be null");
+        Objects.requireNonNull(llmProvider, "LLM provider cannot be null");
         this.toolRegistry = new ToolRegistry();
-        this.functions = List.of(
+        this.toolLoop = new ToolLoop(llmProvider, List.of(
             createWeatherFunction(),
             createCalculatorFunction(),
             createTimeFunction(),
-            createDatabaseFunction());
-        this.conversationHistory = new ArrayList<>();
+            createDatabaseFunction()), this::executeFunctionCall);
 
         // Register available tools
         registerTools();
@@ -206,92 +208,41 @@ public class AIAssistantAgent extends BaseAgent {
 
     /**
      * Process user request with LLM and function calling.
+     *
+     * <p>The turn enters the history when it is finished, the question together with everything
+     * {@link ToolLoop} produced: a turn that fails leaves nothing behind.
      */
     CompletableFuture<String> processUserRequest(String userInput, String correlationId) {
-        // Add user message to conversation history
-        conversationHistory.add(LLMMessage.user(userInput));
-        trimConversationHistory();
-
-        return llmProvider.chat(buildRequest())
-            .thenCompose(response -> handleLLMResponse(response, correlationId, 0));
-    }
-
-    /**
-     * Every request of a turn carries the same functions: the model may ask for another tool after
-     * seeing a result, and a server answers 400 when it does so on a request that declared none.
-     */
-    private LLMRequest buildRequest() {
-        return LLMRequest.builder()
-            .messages(conversationHistory)
-            .functions(functions)
+        LLMMessage question = LLMMessage.user(userInput);
+        LLMRequest request = LLMRequest.builder()
+            .messages(conversation())
+            .addMessage(question)
             .functionCall("auto")
             .temperature(0.7)
             .maxTokens(1500)
             .build();
-    }
 
-    /**
-     * Handle an LLM response: execute any requested functions and ask again, until the model
-     * answers in text or {@link #MAX_TOOL_ROUNDS} rounds have run.
-     */
-    private CompletableFuture<String> handleLLMResponse(LLMResponse response, String correlationId, int round) {
-        if (!response.hasFunctionCalls()) {
-            // No function calls, add response to history and return
-            conversationHistory.add(LLMMessage.assistant(response.content()));
-            return CompletableFuture.completedFuture(response.content());
-        }
-
-        if (round >= MAX_TOOL_ROUNDS) {
-            log.warn("Tool budget of {} rounds exhausted for request {}", MAX_TOOL_ROUNDS, correlationId);
-            return CompletableFuture.completedFuture(
-                "I could not finish: the request needed more than " + MAX_TOOL_ROUNDS + " tool rounds.");
-        }
-
-        log.debug("LLM requested {} function call(s)", response.functionCalls().size());
-
-        // Execute all requested function calls
-        List<CompletableFuture<FunctionCallResult>> functionFutures = response.functionCalls()
-            .stream()
-            .map(call -> executeFunctionCall(call))
-            .toList();
-
-        return CompletableFuture.allOf(functionFutures.toArray(new CompletableFuture[0]))
-            .thenCompose(v -> {
-                // Add assistant message with function calls to history
-                conversationHistory.add(LLMMessage.assistant(response.content(), response.functionCalls()));
-
-                // Add function results to history, each paired to the call it answers
-                for (CompletableFuture<FunctionCallResult> future : functionFutures) {
-                    FunctionCallResult result = future.join();
-                    conversationHistory.add(LLMMessage.function(result.call(), result.result()));
-                }
-
-                // Ask again: the answer may be text, or a further tool call
-                return llmProvider.chat(buildRequest());
+        return toolLoop.run(request)
+            .thenApply(turn -> {
+                remember(question, turn.messages());
+                return turn.messages().getLast().content();
             })
-            .thenCompose(next -> handleLLMResponse(next, correlationId, round + 1));
+            .exceptionally(failure -> {
+                if (failure.getCause() instanceof ToolLoop.RoundsExceededException exceeded) {
+                    log.warn("Request {}: {}", correlationId, exceeded.getMessage());
+                    return "I could not finish: the request needed too many tool rounds.";
+                }
+                throw new CompletionException(failure.getCause() != null ? failure.getCause() : failure);
+            });
     }
 
     /**
-     * Execute a single function call.
+     * Execute a single function call. A failure needs no handling here: {@link ToolLoop} makes it
+     * the result the model reads.
      */
-    private CompletableFuture<FunctionCallResult> executeFunctionCall(FunctionCall call) {
-        try {
-            Map<String, Object> args = parseJsonArguments(call.arguments());
-
-            return toolRegistry.executeTool(call.name(), args)
-                .thenApply(result -> new FunctionCallResult(call, result.toString()))
-                .exceptionally(throwable -> {
-                    log.warn("Function call failed: {}", call.name(), throwable);
-                    return new FunctionCallResult(call, "Error: " + throwable.getMessage());
-                });
-
-        } catch (Exception e) {
-            log.warn("Error parsing function call arguments: {}", call.arguments(), e);
-            return CompletableFuture.completedFuture(
-                new FunctionCallResult(call, "Error: Invalid arguments")
-            );
-        }
+    private CompletableFuture<LLMMessage> executeFunctionCall(FunctionCall call) {
+        return toolRegistry.executeTool(call.name(), parseJsonArguments(call.arguments()))
+            .thenApply(result -> LLMMessage.function(call, result.toString()));
     }
 
     /**
@@ -425,16 +376,21 @@ public class AIAssistantAgent extends BaseAgent {
 
     // ========== UTILITY METHODS ==========
 
-    private void trimConversationHistory() {
-        if (conversationHistory.size() > maxHistorySize) {
-            // Keep system message and recent messages
-            int removeCount = conversationHistory.size() - maxHistorySize + 1;
-            for (int i = 0; i < removeCount && conversationHistory.size() > 1; i++) {
-                // Don't remove system message (index 0)
-                if (conversationHistory.size() > 1) {
-                    conversationHistory.remove(1);
-                }
-            }
+    private synchronized List<LLMMessage> conversation() {
+        return turns.stream().flatMap(List::stream).toList();
+    }
+
+    /**
+     * Adds a turn and drops the oldest ones over the limit. A turn goes whole: a function call
+     * without its result, or the reverse, is a request that OpenAI and Anthropic refuse.
+     */
+    private synchronized void remember(LLMMessage question, List<LLMMessage> produced) {
+        List<LLMMessage> turn = new ArrayList<>();
+        turn.add(question);
+        turn.addAll(produced);
+        turns.addLast(turn);
+        while (turns.size() > 1 && conversation().size() > MAX_HISTORY_SIZE) {
+            turns.removeFirst();
         }
     }
 
@@ -687,17 +643,5 @@ public class AIAssistantAgent extends BaseAgent {
         Object result,
         boolean success,
         String error
-    ) {}
-
-    /**
-     * The originating {@link FunctionCall} together with what executing it produced.
-     *
-     * <p>Carrying {@code call} rather than just its name is what lets
-     * {@link LLMMessage#function(FunctionCall, String)} pair this result back to the call it
-     * answers.
-     */
-    public record FunctionCallResult(
-        FunctionCall call,
-        String result
     ) {}
 }

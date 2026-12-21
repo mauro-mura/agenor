@@ -4,18 +4,10 @@ import dev.agenor.examples.llm.ExampleLLMProvider;
 import dev.agenor.adapters.mcp.McpClientFactory;
 import dev.agenor.adapters.mcp.McpFunctionAdapter;
 import dev.agenor.adapters.mcp.McpToolRegistry;
-import dev.agenor.core.llm.FunctionCall;
-import dev.agenor.core.llm.FunctionDefinition;
-import dev.agenor.core.llm.LLMMessage;
-import dev.agenor.core.llm.LLMProvider;
 import dev.agenor.core.llm.LLMRequest;
-import dev.agenor.core.llm.LLMResponse;
+import dev.agenor.runtime.llm.ToolLoop;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
 
 /**
  * MCP Adapter example — connects to a filesystem MCP server via Docker.
@@ -26,7 +18,7 @@ import java.util.function.Function;
  * <p><b>Run (tool listing + direct call + LLM round-trip):</b>
  * <pre>
  *   mvn exec:java -pl agenor-examples \
- *       -Dexec.mainClass=dev.agenor.examples.McpExample
+ *       -Dexec.mainClass=dev.agenor.examples.mcp.McpExample
  * </pre>
  *
  * <p>The LLM round-trip runs against a free local Ollama instance by default
@@ -45,9 +37,6 @@ public class McpExample {
     private static final String ROOT    = System.getProperty("mcp.root", "/tmp");
     private static final String IMAGE   = "node:22-alpine";
     private static final String PACKAGE = "@modelcontextprotocol/server-filesystem";
-
-    /** Upper bound on consecutive tool-calling rounds in the LLM round-trip. */
-    static final int MAX_TOOL_ROUNDS = 5;
 
     public static void main(String[] args) throws Exception {
         System.out.println("=== Agenor MCP Adapter Example ===");
@@ -86,7 +75,7 @@ public class McpExample {
             try {
                 llmRoundTrip(adapter);
             } catch (Exception e) {
-                System.out.println("\n(LLM round-trip skipped: " + e.getMessage() + ")");
+                System.out.println("\n(LLM round-trip did not finish: " + e.getMessage() + ")");
             }
 
         } finally {
@@ -111,56 +100,22 @@ public class McpExample {
 
         var functions = adapter.buildFunctionDefinitions().get();
 
-        List<LLMMessage> history = new ArrayList<>();
-        history.add(LLMMessage.system(
-                "You have filesystem access via tools. Use them to answer the user."));
-        history.add(LLMMessage.user("List the contents of " + ROOT + "."));
+        // The loop asks, runs the tools the model calls, and asks again with their results. A model
+        // that never stops calling, as small local ones sometimes do, fails the turn after 5 rounds
+        var loop = new ToolLoop(provider, functions, call -> {
+            System.out.printf("  → calling %s%n", call.name());
+            return adapter.execute(call);
+        });
 
-        String answer = runToolLoop(provider, model, functions, history, adapter::execute);
+        var turn = loop.run(LLMRequest.builder()
+                .model(model)
+                .maxTokens(512)
+                .systemMessage("You have filesystem access via tools. Use them to answer the user.")
+                .userMessage("List the contents of " + ROOT + ".")
+                .build()).get();
 
         System.out.println("\nLLM response:");
-        System.out.println(answer);
-    }
-
-    /**
-     * Sends the request, runs every tool call the model asks for, sends the results back, and
-     * repeats until the model answers in text or {@link #MAX_TOOL_ROUNDS} rounds have run.
-     *
-     * <p>The bound is what keeps a model that never stops calling tools, which small local models
-     * sometimes do, from keeping the loop running forever.
-     *
-     * @return the model's answer, or a sentence saying the budget ran out
-     */
-    static String runToolLoop(LLMProvider provider, String model, List<FunctionDefinition> functions,
-                              List<LLMMessage> history,
-                              Function<FunctionCall, CompletableFuture<LLMMessage>> execute)
-            throws Exception {
-        LLMResponse response = provider.chat(request(model, functions, history)).get();
-
-        for (int round = 0; response.hasFunctionCalls(); round++) {
-            if (round >= MAX_TOOL_ROUNDS) {
-                return "I could not finish: the request needed more than " + MAX_TOOL_ROUNDS
-                        + " tool rounds.";
-            }
-            history.add(LLMMessage.assistant(response.content(), response.functionCalls()));
-
-            for (FunctionCall call : response.functionCalls()) {
-                System.out.printf("  → calling %s%n", call.name());
-                history.add(execute.apply(call).get());
-            }
-
-            // Every request carries the functions: the model may ask for another tool
-            response = provider.chat(request(model, functions, history)).get();
-        }
-
-        return response.content();
-    }
-
-    private static LLMRequest request(String model, List<FunctionDefinition> functions,
-                                      List<LLMMessage> history) {
-        LLMRequest.Builder builder = LLMRequest.builder().model(model).maxTokens(512);
-        functions.forEach(builder::addFunction);
-        return builder.messages(history).build();
+        System.out.println(turn.response().content());
     }
 
     // -------------------------------------------------------------------------

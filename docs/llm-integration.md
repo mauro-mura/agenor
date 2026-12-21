@@ -232,7 +232,43 @@ LLMRequest request = LLMRequest.builder()
     .build();
 ```
 
-### Handle function calls in the response
+### Let ToolLoop run the calls
+
+`ToolLoop`, in `agenor-runtime-llm`, sends the request, runs the calls the model asks for, sends
+the results back, and repeats until the model answers:
+
+```java
+ToolLoop loop = new ToolLoop(provider, List.of(weather), call ->
+    fetchWeather(call.getStringArgument("location"))          // CompletableFuture<String>
+        .thenApply(result -> LLMMessage.function(call, result)));
+
+ToolLoop.Turn turn = loop.run(LLMRequest.builder()
+    .userMessage("What's the weather in Paris?")
+    .build()).join();
+
+turn.response().content();   // the answer
+turn.messages();             // every call and result of the turn, then the answer
+```
+
+The functions go to the loop, not to the request: a request with its own is refused.
+
+| Case | What happens |
+|------|--------------|
+| The model is still calling after 5 rounds | The future fails with `ToolLoop.RoundsExceededException`. A fourth constructor argument changes the limit |
+| A tool throws, or its future fails | The model reads `Error: tool '…' failed: …` as the result, and the turn goes on |
+| The model names a tool that was not offered | The executor is not called; the model reads which tools exist |
+| One reply holds several calls | They run one after the other, in order |
+| The provider fails | The future fails with the provider's exception |
+
+**It does not touch memory.** To keep the turn, add the user's message and `turn.messages()` to the
+history in one `addConversationMessages` call.
+
+**No guardrail sees a tool's result.** It goes to the model as the tool returned it. If results can
+hold text you do not trust, check them in the executor.
+
+### Handle function calls yourself
+
+One round, without the loop:
 
 ```java
 provider.chat(request).thenAccept(response -> {
@@ -714,8 +750,8 @@ call fails the stream instead, with the same `LLMException` the real providers g
 
 **Mockito or this.** For a unit test of one class that calls `chat()` once, a Mockito mock is
 fine. `ScriptedLLMProvider` is for the case Mockito writes badly: a real agent, on a real
-transport, whose next request depends on what the last reply made it do. The tool loop above
-is that case.
+transport, whose next request depends on what the last reply made it do. A tool loop is that
+case.
 
 ---
 

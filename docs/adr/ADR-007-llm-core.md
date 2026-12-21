@@ -66,3 +66,41 @@ by id, giving a call one when Ollama sends none. `supportsFunctionCalling()` is 
 the model uses the functions depends on the model, and one without tool support fails with
 `INVALID_REQUEST`. The `UNSUPPORTED_OPERATION` above no longer happens. Found by
 agenor-research, which wrote 139 lines of its own provider to give a local model its MCP tools.
+
+---
+
+## Amendment — 2026-12-21: a tool loop, as a component beside `LLMAgent`
+
+**Status**: Accepted. Decides what the 2026-09-27 amendment left open under "No tool loop".
+
+### What this fills
+
+Three loops had been written by hand outside the framework: `AIAssistantAgent` and `McpExample` in
+`agenor-examples`, and the researcher agent of agenor-research. All three had to bound the rounds,
+and they differed on the rest: what a failed tool does to the turn, whether a tool that was not
+offered can run, whether two calls run together. That is the workaround CONTRIBUTING § When new
+surface opens describes.
+
+### D-2 — `ToolLoop` in `agenor-runtime-llm`
+
+A final class that takes an `LLMProvider`, the functions, and an executor
+`Function<FunctionCall, CompletableFuture<LLMMessage>>`. `McpFunctionAdapter::execute` already has
+that shape. It is not an interface in `agenor-core`: nothing needs a second implementation.
+
+It is not a method of `LLMAgent` either. Two of the three loops live outside one, and ADR-014 would
+have to change; a method there can still be added later, on top of this class.
+
+1. The rounds are limited, 5 by default. Past the limit the turn fails with
+   `RoundsExceededException`, not with a sentence that reads like an answer.
+2. A tool that fails becomes a result the model reads; the turn goes on.
+3. Several calls in one reply run one after the other, so that a tool with side effects sees the
+   order the model gave.
+4. A tool that was not offered is refused without calling the executor.
+5. It writes to no memory. It returns the answer and the messages the turn produced, and the caller
+   decides whether to keep them.
+
+### What this does not decide
+
+Guardrails do not see a tool's result. `LLMMessage` still has no error flag, so a failed tool and an
+MCP result marked `isError` reach the provider as ordinary results. A streamed loop is not possible
+while a `StreamingChunk` carries text only.

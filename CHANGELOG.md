@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`ToolLoop` runs the function calls a model asks for, until it answers.** It takes the provider,
+  the functions and an executor such as `McpFunctionAdapter::execute`. Past 5 rounds, a limit you can
+  change, the turn fails with `RoundsExceededException`; a tool that fails becomes a result the model
+  reads; a tool that was not offered is refused. It writes to no memory and returns the messages of
+  the turn. Three hand-written loops had met the need; `AIAssistantAgent` and `McpExample` now use it.
+  See ADR-007, amendment 2026-12-21, and `docs/llm-integration.md`.
+
 ### Fixed
+
+- **`AIAssistantAgent` drops whole turns from its history.** It removed messages one at a time, so
+  past 20 it could keep a function's result without its call, which OpenAI and Anthropic refuse. A
+  turn that fails now leaves nothing in the history. This is a change to an example.
 
 - **A trimmed conversation history keeps a function call and its results together.** The three
   context window strategies chose message by message, and `SLIDING`, the default, scores a call
