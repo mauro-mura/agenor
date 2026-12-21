@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A trimmed conversation history keeps a function call and its results together.** The three
+  context window strategies chose message by message, and `SLIDING`, the default, scores a call
+  above its result, so a tight budget kept the call and dropped the result; `FIXED` and
+  `SUMMARIZED` could do the reverse, as could `summarizeOldMessages`. Anthropic and OpenAI refuse
+  such a request. An exchange is now kept or dropped whole, so `summarizeOldMessages(n)` may take
+  a few more than `n`. `SLIDING` also put two equal messages next to each other, out of their
+  place. `ToolExchangeWindowTest` is red on the old code for each.
+
 ## [0.43.0] - 2026-12-17
 
 ### Changed

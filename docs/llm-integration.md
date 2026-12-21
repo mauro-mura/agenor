@@ -444,6 +444,12 @@ turn and then fails records it again on the next attempt, as
 
 **SLIDING scoring** prioritises: system messages, messages with function calls, longer messages, user messages over assistant messages.
 
+**A function call and its results stay together.** Anthropic and OpenAI refuse a request that holds
+one without the other, so every strategy keeps an exchange whole or leaves it out, and so does
+auto-summarization. Record the exchange in one `addConversationMessages` call: a window selected
+between the call and its results would hold the call alone. A strategy of your own has to do the
+same.
+
 **Only a strategy built with a provider summarizes.** `SUMMARIZED` has none, so past ten messages the
 model reads a count where the older ones were, and none of their content. Built with a provider, the
 strategy calls it each time a window is selected, sending every older message, because nothing is

@@ -5,6 +5,7 @@ import dev.agenor.core.memory.llm.ContextWindowStrategy;
 import dev.agenor.core.memory.llm.TokenEstimator;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -16,6 +17,8 @@ import java.util.List;
  *   <li>Add the others from the most recent, while under token budget</li>
  *   <li>Stop when budget would be exceeded</li>
  * </ol>
+ *
+ * <p>A function call and its results count as one: both are included, or neither.
  *
  * <p><b>Characteristics:</b>
  * <ul>
@@ -93,17 +96,16 @@ public class FixedWindowStrategy implements ContextWindowStrategy {
         }
 
         // Then the rest from the end (most recent) until budget exhausted
-        for (int i = allMessages.size() - 1; i >= 0; i--) {
-            LLMMessage msg = allMessages.get(i);
-            if (msg.role() == LLMMessage.Role.SYSTEM) {
+        for (HistoryUnit unit : HistoryUnit.split(allMessages).reversed()) {
+            if (unit.isSystem()) {
                 continue;
             }
-            int msgTokens = estimator.estimateTokens(msg);
-            if (currentTokens + msgTokens > maxTokens) {
+            int unitTokens = unit.tokens(estimator);
+            if (currentTokens + unitTokens > maxTokens) {
                 break;  // Budget exhausted
             }
-            keep[i] = true;
-            currentTokens += msgTokens;
+            Arrays.fill(keep, unit.from(), unit.to(), true);
+            currentTokens += unitTokens;
         }
 
         // Each stays where it was, so the order is the conversation's

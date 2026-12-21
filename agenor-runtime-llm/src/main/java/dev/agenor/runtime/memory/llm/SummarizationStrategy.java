@@ -25,6 +25,9 @@ import java.util.Objects;
  *       last 10 first. If the summary does not fit, select from the whole history without it</li>
  * </ol>
  *
+ * <p>A function call and its results stay together, so the last 10 are a few more when the tenth
+ * from the end is a result.
+ *
  * <p><b>Only {@link #SummarizationStrategy(LLMProvider, String)} summarizes.</b> Without a provider,
  * which is what {@link ContextWindowStrategies#SUMMARIZED} is, the summary is a count of the messages
  * and holds none of their content, so the model cannot see what was said in them.
@@ -175,7 +178,7 @@ public class SummarizationStrategy implements ContextWindowStrategy {
 
         FixedWindowStrategy fixed = new FixedWindowStrategy();
 
-        int recentStart = allMessages.size() - RECENT_MESSAGE_COUNT;
+        int recentStart = recentStart(allMessages);
         List<LLMMessage> systemMessages = new ArrayList<>();
         List<LLMMessage> oldMessages = new ArrayList<>();
         for (LLMMessage msg : allMessages.subList(0, recentStart)) {
@@ -199,6 +202,20 @@ public class SummarizationStrategy implements ContextWindowStrategy {
         return selected.contains(summaryMessage)
                 ? selected
                 : fixed.selectMessages(allMessages, maxTokens, estimator);
+    }
+
+    /**
+     * Where the recent messages begin: {@value #RECENT_MESSAGE_COUNT} from the end, or earlier
+     * when that would summarize a function call and leave its results in the window.
+     */
+    private static int recentStart(List<LLMMessage> allMessages) {
+        int start = allMessages.size() - RECENT_MESSAGE_COUNT;
+        for (HistoryUnit unit : HistoryUnit.split(allMessages)) {
+            if (unit.to() > start) {
+                return unit.from();
+            }
+        }
+        return start;
     }
 
     @Override

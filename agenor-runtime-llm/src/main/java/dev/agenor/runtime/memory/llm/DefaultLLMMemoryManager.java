@@ -209,7 +209,8 @@ public class DefaultLLMMemoryManager implements LLMMemoryManager {
      * <p>System messages are left where they are and do not count towards {@code count}: the
      * first of them is usually the prompt, and a window can only select what is still here. The
      * previous summary is replaced rather than kept beside the new one, so that repeated passes
-     * do not grow the list, and what it had counted carries over. Caller holds {@link #historyLock}.
+     * do not grow the list, and what it had counted carries over. A function call takes its results
+     * with it, so more than {@code count} may go. Caller holds {@link #historyLock}.
      */
     private String replaceOldestWithSummary(int count) {
         List<LLMMessage> kept = new ArrayList<>(conversationHistory.size());
@@ -218,21 +219,23 @@ public class DefaultLLMMemoryManager implements LLMMemoryManager {
         int assistants = 0;
         int tokens = 0;
 
-        for (LLMMessage message : conversationHistory) {
-            if (message == currentSummary) {
+        for (HistoryUnit unit : HistoryUnit.split(conversationHistory)) {
+            if (unit.messages().getFirst() == currentSummary) {
                 continue;
             }
-            if (message.role() == LLMMessage.Role.SYSTEM || taken == count) {
-                kept.add(message);
+            if (unit.isSystem() || taken >= count) {
+                kept.addAll(unit.messages());
                 continue;
             }
-            taken++;
-            if (message.role() == LLMMessage.Role.USER) {
-                users++;
-            } else if (message.role() == LLMMessage.Role.ASSISTANT) {
-                assistants++;
+            for (LLMMessage message : unit.messages()) {
+                taken++;
+                if (message.role() == LLMMessage.Role.USER) {
+                    users++;
+                } else if (message.role() == LLMMessage.Role.ASSISTANT) {
+                    assistants++;
+                }
+                tokens += tokenEstimator.estimateTokens(message);
             }
-            tokens += tokenEstimator.estimateTokens(message);
         }
 
         if (taken < count) {
