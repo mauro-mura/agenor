@@ -218,7 +218,8 @@ public interface LLMMemoryManager {
      *
      * <p>Takes the oldest N messages that are not system messages and replaces them, and any
      * previous summary, with a single summary message. System messages stay, and do not count
-     * towards N. The originals are gone afterwards.
+     * towards N. A function call among them takes its results with it, even past N. The
+     * originals are gone afterwards.
      *
      * <p>What the summary holds is up to the implementation: {@code DefaultLLMMemoryManager}
      * calls no LLM and writes counts of what it removed, none of its content.

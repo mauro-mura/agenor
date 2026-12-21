@@ -81,11 +81,13 @@ public interface ContextWindowStrategy {
      * <ul>
      *   <li>Return messages that fit within maxTokens budget</li>
      *   <li>Preserve message order (oldest to newest)</li>
+     *   <li>Keep an assistant message's function calls and the results that follow it together,
+     *       or drop both: Anthropic and OpenAI refuse a request that holds one alone</li>
      *   <li>Use provided TokenEstimator for token counting</li>
      *   <li>Handle edge cases (empty list, budget too small, etc.)</li>
      * </ul>
      *
-     * <p><b>Example Implementation:</b>
+     * <p><b>Example Implementation</b>, for a conversation without function calls:
      * <pre>{@code
      * public List<LLMMessage> selectMessages(
      *     List<LLMMessage> allMessages,
