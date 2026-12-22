@@ -99,6 +99,23 @@ Then, and these are the maintainer's to do:
 
 **A release is immutable.** Central does not allow overwriting a published version.
 
+### 6. Move the reference example
+
+`agenor-example-job-dispatcher` is the one example the README says is updated with each release.
+Once the smoke test is green, in that repository:
+
+1. Move `agenor.version` in its `pom.xml` and the version its README names. Read this release's
+   CHANGELOG for what the application uses, and for a workaround it can now drop.
+2. Run both; the demo covers what the tests do not, the image and the compose file:
+   ```bash
+   mvn verify -Pfailure-tests          # unit, integration and failure tests; needs containers
+   mvn package -DskipTests && bash demo/demo.sh
+   ```
+3. Hand over its own release: the move, then the version bump (`pom.xml`, `Dockerfile`, README),
+   then a signed tag, then the push.
+
+0.42.0 and 0.43.0 both went out without it, because no step here named it.
+
 ---
 
 ## Reopen main
