@@ -1,5 +1,6 @@
 package dev.agenor.runtime.memory.llm;
 
+import dev.agenor.core.llm.FunctionCall;
 import dev.agenor.core.llm.LLMMessage;
 import dev.agenor.core.memory.llm.ModelTokenLimits;
 import dev.agenor.core.memory.llm.TokenEstimator;
@@ -18,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <ul>
  *   <li>~1 token per 4 characters for English text</li>
  *   <li>Message overhead: +3 tokens per message</li>
- *   <li>Function call overhead: +10 tokens</li>
+ *   <li>Function call overhead: +10 tokens per call, besides its name and arguments</li>
  * </ul>
  *
  * <p><b>Accuracy:</b> This is a rough approximation (±20%). For exact token counts,
@@ -101,16 +102,14 @@ public class SimpleTokenEstimator implements TokenEstimator {
         // Add message overhead (role, formatting)
         int overhead = MESSAGE_OVERHEAD;
 
-        // Add function call overhead if present
+        // Each function call adds its own overhead, name and arguments: a model can ask for
+        // several in one message. This is approximate - actual overhead varies
         if (message.hasFunctionCalls()) {
-            overhead += FUNCTION_CALL_OVERHEAD;
-
-            // Add tokens for function name and arguments
-            // This is approximate - actual overhead varies
-            String funcName = message.functionCalls().getFirst().name();
-            String funcArgs = message.functionCalls().getFirst().arguments();
-            contentTokens += estimateTokens(funcName);
-            contentTokens += estimateTokens(funcArgs);
+            for (FunctionCall call : message.functionCalls()) {
+                overhead += FUNCTION_CALL_OVERHEAD;
+                contentTokens += estimateTokens(call.name());
+                contentTokens += estimateTokens(call.arguments());
+            }
         }
 
         return contentTokens + overhead;

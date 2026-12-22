@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a few more than `n`. `SLIDING` also put two equal messages next to each other, out of their
   place. `ToolExchangeWindowTest` is red on the old code for each.
 
+- **`SimpleTokenEstimator` counts every function call of a message.** It counted the first one only,
+  so a message asking for several tools looked smaller than it was, and a trimmed history could
+  exceed its token budget. Each call now adds its name, its arguments and the overhead of 10 tokens.
+
 ## [0.43.0] - 2026-12-17
 
 ### Changed
