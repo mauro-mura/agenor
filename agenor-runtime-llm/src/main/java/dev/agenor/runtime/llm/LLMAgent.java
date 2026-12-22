@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.stream.Collectors;
 
 /**
@@ -713,17 +714,25 @@ public abstract class LLMAgent extends BaseAgent implements LLMMemoryAware {
 	// ========== AUTO-SUMMARIZATION ==========
 
 	/**
-	 * Check if conversation needs summarization and do it if needed.
+	 * Check if conversation needs summarization and do it if needed. Too few messages to
+	 * summarize is not a failure: the next message past the threshold asks again. The manager
+	 * decides, not a count taken here, because the summary runs on another thread and an
+	 * earlier one may still be shortening the history.
 	 */
 	private void checkAndSummarizeIfNeeded() {
 		if (autoSummarizeThreshold > 0 && getConversationTokens() > autoSummarizeThreshold) {
-			log.info("Conversation tokens ({}) exceeded threshold ({}), auto-summarizing...", getConversationTokens(),
+			log.debug("Conversation tokens ({}) exceeded threshold ({}), auto-summarizing...", getConversationTokens(),
 					autoSummarizeThreshold);
 
 			getLLMMemoryManager().summarizeOldMessages(messagesToSummarize).thenAccept(summary -> {
 				log.info("Auto-summarized {} messages: {}", messagesToSummarize, summary);
 			}).exceptionally(e -> {
-				log.error("Failed to auto-summarize conversation", e);
+				Throwable cause = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
+				if (cause instanceof IllegalStateException) {
+					log.debug("Conversation not summarized yet: {}", cause.getMessage());
+				} else {
+					log.error("Failed to auto-summarize conversation", cause);
+				}
 				return null;
 			});
 		}
@@ -777,6 +786,10 @@ public abstract class LLMAgent extends BaseAgent implements LLMMemoryAware {
 	 * content, and no LLM is called, so the model can no longer see what was said in
 	 * them. System messages stay. To summarize when a prompt is built, without discarding
 	 * anything, set a {@code SummarizationStrategy} built with a provider instead.
+	 *
+	 * <p>
+	 * Past the threshold with fewer than {@code messagesToSummarize} messages, nothing is
+	 * summarized until there are enough.
 	 *
 	 * @param threshold           token threshold (0 to disable)
 	 * @param messagesToSummarize number of messages to summarize

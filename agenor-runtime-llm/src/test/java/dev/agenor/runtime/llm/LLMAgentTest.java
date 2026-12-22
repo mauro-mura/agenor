@@ -1,5 +1,9 @@
 package dev.agenor.runtime.llm;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import dev.agenor.core.llm.LLMMessage;
 import dev.agenor.core.memory.MemoryEntry;
 import dev.agenor.core.memory.MemoryScope;
@@ -9,9 +13,11 @@ import dev.agenor.runtime.memory.llm.DefaultLLMMemoryManager;
 import dev.agenor.runtime.memory.llm.SimpleTokenEstimator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import static dev.agenor.runtime.memory.llm.ContextWindowStrategies.*;
 import static org.assertj.core.api.Assertions.*;
@@ -247,16 +253,56 @@ class LLMAgentTest {
     @Test
     void autoSummarization_shouldTriggerWhenThresholdExceeded() {
         // Given - configure low threshold
+        agent.setLLMMemoryManager(new WaitingMemoryManager(memoryStore));
         agent.configureAutoSummarization(50, 5);
 
-        // When - add messages until threshold
-        for (int i = 0; i < 20; i++) {
-            agent.addConversationMessage(LLMMessage.user("Long message number " + i)).join();
-        }
+        // When - add messages past the threshold, several times over
+        List<String> errors = errorsLoggedBy(() -> {
+            for (int i = 0; i < 20; i++) {
+                agent.addConversationMessage(LLMMessage.user("Long message number " + i)).join();
+            }
+        });
 
-        // Then - should have auto-summarized (hard to test reliably due to async)
-        // Just verify no errors
-        assertThat(agent.getConversationTokens()).isGreaterThan(0);
+        // Then
+        assertThat(agent.getConversationMessageCount()).isLessThan(20);
+        assertThat(errors).isEmpty();
+    }
+
+    @Test
+    void autoSummarization_shouldWaitForEnoughMessages() {
+        // Given - two messages past the threshold, where a summary takes five
+        agent.setLLMMemoryManager(new WaitingMemoryManager(memoryStore));
+        agent.configureAutoSummarization(50, 5);
+        String longMessage = "word ".repeat(100);
+
+        // When
+        List<String> errors = errorsLoggedBy(() -> {
+            agent.addConversationMessage(LLMMessage.user(longMessage)).join();
+            agent.addConversationMessage(LLMMessage.assistant(longMessage)).join();
+        });
+
+        // Then - nothing to do yet is not a failure, and both messages are still there
+        assertThat(errors).isEmpty();
+        assertThat(agent.getConversationMessageCount()).isEqualTo(2);
+    }
+
+    @Test
+    void autoSummarization_shouldLogARealFailureAsAnError() {
+        // Given - a manager that cannot summarize, for a reason that will not pass
+        agent.setLLMMemoryManager(new WaitingMemoryManager(memoryStore) {
+            @Override
+            public CompletableFuture<String> summarizeOldMessages(int messagesToSummarize) {
+                return CompletableFuture.failedFuture(new UnsupportedOperationException("no summaries"));
+            }
+        });
+        agent.configureAutoSummarization(50, 5);
+
+        // When
+        List<String> errors = errorsLoggedBy(() ->
+            agent.addConversationMessage(LLMMessage.user("word ".repeat(100))).join());
+
+        // Then
+        assertThat(errors).containsExactly("Failed to auto-summarize conversation");
     }
 
     @Test
@@ -340,6 +386,42 @@ class LLMAgentTest {
     /**
      * Test implementation of AIAgent.
      */
+    /** What the agent logs at ERROR while {@code action} runs. */
+    private List<String> errorsLoggedBy(Runnable action) {
+        var logger = (Logger) LoggerFactory.getLogger(TestLLMAgent.class);
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            action.run();
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+        return appender.list.stream()
+            .filter(event -> event.getLevel() == Level.ERROR)
+            .map(ILoggingEvent::getFormattedMessage)
+            .toList();
+    }
+
+    /**
+     * Ends each summary before returning it. The agent does not wait for the one it starts, so
+     * without this a test would check before the outcome is logged.
+     */
+    static class WaitingMemoryManager extends DefaultLLMMemoryManager {
+
+        WaitingMemoryManager(MemoryStore store) {
+            super(store, new SimpleTokenEstimator(), "test-agent");
+        }
+
+        @Override
+        public CompletableFuture<String> summarizeOldMessages(int messagesToSummarize) {
+            CompletableFuture<String> summary = super.summarizeOldMessages(messagesToSummarize);
+            summary.handle((text, failure) -> null).join();
+            return summary;
+        }
+    }
+
     static class TestLLMAgent extends LLMAgent {
 
         public TestLLMAgent(String agentId) {

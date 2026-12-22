@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import dev.agenor.core.llm.FunctionCall;
 import dev.agenor.core.llm.LLMMessage;
 import dev.agenor.core.memory.llm.ModelTokenLimits;
 import dev.agenor.core.memory.llm.TokenEstimator;
@@ -101,6 +102,22 @@ class SimpleTokenEstimatorTest {
     }
 
     // ========== MESSAGE LIST ESTIMATION TESTS ==========
+
+    @Test
+    void estimateTokens_shouldCountEveryFunctionCallOfAMessage() {
+        // Given - the same message asking for one tool, then for two
+        FunctionCall weather = new FunctionCall("call-1", "get_weather", "{\"city\":\"Rome\"}");
+        FunctionCall search = new FunctionCall("call-2", "search_documents",
+            "{\"query\":\"" + "agent ".repeat(100) + "\"}");
+        int one = estimator.estimateTokens(LLMMessage.assistant("", List.of(weather)));
+
+        // When
+        int two = estimator.estimateTokens(LLMMessage.assistant("", List.of(weather, search)));
+
+        // Then - the second call weighs at least its own name and arguments
+        assertThat(two - one).isGreaterThanOrEqualTo(
+            estimator.estimateTokens(search.name()) + estimator.estimateTokens(search.arguments()));
+    }
 
     @Test
     void estimateTokens_shouldReturnZeroForNullList() {
