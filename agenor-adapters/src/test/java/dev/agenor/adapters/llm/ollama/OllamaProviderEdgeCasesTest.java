@@ -387,10 +387,12 @@ class OllamaProviderEdgeCasesTest {
         void builder_withExtremeTimeout_shouldWork() {
             assertDoesNotThrow(() -> {
                 OllamaProvider.builder()
+                        .modelName("test-model")
                         .timeout(Duration.ofMillis(1))
                         .build();
 
                 OllamaProvider.builder()
+                        .modelName("test-model")
                         .timeout(Duration.ofHours(1))
                         .build();
             });
@@ -401,10 +403,12 @@ class OllamaProviderEdgeCasesTest {
         void builder_withEdgeTemperature_shouldWork() {
             assertDoesNotThrow(() -> {
                 OllamaProvider.builder()
+                        .modelName("test-model")
                         .temperature(0.0)
                         .build();
 
                 OllamaProvider.builder()
+                        .modelName("test-model")
                         .temperature(2.0)
                         .build();
             });
@@ -413,7 +417,7 @@ class OllamaProviderEdgeCasesTest {
 
     private OllamaProvider createProviderWithMocks(OllamaChatModel chatModel, OllamaStreamingChatModel streamingModel) {
         try {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
 
             Field chatModelField = OllamaProvider.class.getDeclaredField("chatModel");
             chatModelField.setAccessible(true);

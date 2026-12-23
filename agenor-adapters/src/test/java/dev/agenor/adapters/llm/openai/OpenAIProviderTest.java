@@ -24,7 +24,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
-import dev.agenor.core.memory.llm.ModelTokenLimits;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -68,6 +67,7 @@ class OpenAIProviderTest {
     private OpenAIProvider createProviderWithMocks() {
         try {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-api-key")
                     .build();
 
@@ -359,18 +359,8 @@ class OpenAIProviderTest {
     // -----------------------------------------------------------------------
 
     @Test
-    void getAvailableModels_shouldReturnGptModels() throws Exception {
-        OpenAIProvider provider = OpenAIProvider.builder().apiKey("key").build();
-        List<String> models = provider.getAvailableModels().get(5, TimeUnit.SECONDS);
-
-        assertNotNull(models);
-        assertFalse(models.isEmpty());
-        assertTrue(models.stream().anyMatch(m -> m.startsWith("gpt")));
-    }
-
-    @Test
     void getProviderName_shouldReturnOpenAI() {
-        OpenAIProvider provider = OpenAIProvider.builder().apiKey("key").build();
+        OpenAIProvider provider = OpenAIProvider.builder().modelName("test-model").apiKey("key").build();
         assertEquals("OpenAI", provider.getProviderName());
     }
 
@@ -381,7 +371,7 @@ class OpenAIProviderTest {
     @Test
     void builder_withNullApiKey_shouldThrow() {
         assertThrows(IllegalStateException.class, () ->
-                OpenAIProvider.builder().build());
+                OpenAIProvider.builder().modelName("test-model").build());
     }
 
     @Nested
@@ -412,6 +402,7 @@ class OpenAIProviderTest {
             // Empty string is technically valid, only null is rejected
             assertDoesNotThrow(() -> {
                 OpenAIProvider.builder()
+                        .modelName("test-model")
                         .apiKey("")
                         .build();
             });
@@ -421,6 +412,7 @@ class OpenAIProviderTest {
         @DisplayName("should handle custom base URL")
         void build_withCustomBaseUrl_shouldSucceed() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .baseUrl("https://custom.openai.endpoint/v1")
                     .build();
@@ -432,6 +424,7 @@ class OpenAIProviderTest {
         @DisplayName("should configure timeout")
         void build_withCustomTimeout_shouldSucceed() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .timeout(Duration.ofMinutes(2))
                     .build();
@@ -443,12 +436,14 @@ class OpenAIProviderTest {
         @DisplayName("should configure logging flags")
         void build_withLoggingEnabled_shouldSucceed() {
             OpenAIProvider provider1 = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .logRequests(true)
                     .logResponses(false)
                     .build();
 
             OpenAIProvider provider2 = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .logRequests(false)
                     .logResponses(true)
@@ -464,6 +459,7 @@ class OpenAIProviderTest {
             // LangChain4j may validate internally, but builder should not throw
             assertDoesNotThrow(() -> {
                 OpenAIProvider.builder()
+                        .modelName("test-model")
                         .apiKey("test-key")
                         .temperature(2.0) // Out of typical range
                         .build();
@@ -651,6 +647,7 @@ class OpenAIProviderTest {
         @BeforeEach
         void setup() {
             provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .build();
         }
@@ -674,9 +671,9 @@ class OpenAIProviderTest {
         }
 
         @Test
-        @DisplayName("lists only the default model: the adapter keeps no catalogue")
-        void getAvailableModels_shouldListOnlyTheDefault() throws Exception {
-            assertEquals(List.of("gpt-4o"), provider.getAvailableModels().get());
+        @DisplayName("lists only the model it was built with: the adapter keeps no catalogue")
+        void getAvailableModels_shouldListOnlyTheConfiguredModel() throws Exception {
+            assertEquals(List.of("test-model"), provider.getAvailableModels().get());
         }
 
         @Test
@@ -741,6 +738,7 @@ class OpenAIProviderTest {
         @DisplayName("should create streaming request")
         void chatStream_withValidRequest_shouldCreateStreamingHandler() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .build();
 
@@ -761,6 +759,7 @@ class OpenAIProviderTest {
         @DisplayName("should handle streaming with function calls")
         void chatStream_withFunctions_shouldIncludeToolSpecs() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .build();
 
@@ -879,6 +878,7 @@ class OpenAIProviderTest {
         @DisplayName("should handle various error conditions gracefully")
         void chat_withErrorScenarios_shouldHandleGracefully() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .build();
 
@@ -897,12 +897,12 @@ class OpenAIProviderTest {
         void builder_withInvalidState_shouldThrow() {
             // Missing API key
             assertThrows(IllegalStateException.class, () -> {
-                OpenAIProvider.builder().build();
+                OpenAIProvider.builder().modelName("test-model").build();
             });
 
             // Null API key
             assertThrows(IllegalStateException.class, () -> {
-                OpenAIProvider.builder().apiKey(null).build();
+                OpenAIProvider.builder().modelName("test-model").apiKey(null).build();
             });
         }
     }
@@ -952,6 +952,7 @@ class OpenAIProviderTest {
         @DisplayName("should handle zero temperature")
         void build_withZeroTemperature_shouldSucceed() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .temperature(0.0)
                     .build();
@@ -963,6 +964,7 @@ class OpenAIProviderTest {
         @DisplayName("should handle max temperature")
         void build_withMaxTemperature_shouldSucceed() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .temperature(2.0)
                     .build();
@@ -974,6 +976,7 @@ class OpenAIProviderTest {
         @DisplayName("should handle very short timeout")
         void build_withShortTimeout_shouldSucceed() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .timeout(Duration.ofSeconds(1))
                     .build();
@@ -985,6 +988,7 @@ class OpenAIProviderTest {
         @DisplayName("should handle very long timeout")
         void build_withLongTimeout_shouldSucceed() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .timeout(Duration.ofHours(1))
                     .build();
@@ -1036,46 +1040,6 @@ class OpenAIProviderTest {
         void convertFunctionsToToolSpecs_withEmptyList_shouldReturnEmpty() {
             List<ToolSpecification> specs = ToolConversionUtils.convertFunctionsToToolSpecs(Collections.emptyList());
             assertTrue(specs.isEmpty());
-        }
-    }
-
-    @Nested
-    @DisplayName("Token Limit Registration")
-    class TokenLimitRegistrationTests {
-
-        @BeforeEach
-        void triggerClassLoad() {
-            OpenAIProvider.builder().apiKey("dummy-key").build();
-        }
-
-        @Test
-        @DisplayName("every listed model must be registered in ModelTokenLimits")
-        void listedModels_shouldBeRegistered() throws Exception {
-            List<String> models = OpenAIProvider.builder().apiKey("dummy-key").build().getAvailableModels().get(5, TimeUnit.SECONDS);
-            assertFalse(models.isEmpty());
-            models.forEach(id ->
-                assertTrue(ModelTokenLimits.hasModel(id), id + " missing from ModelTokenLimits"));
-        }
-
-        @Test
-        @DisplayName("getDefaultModel() must be a listed model")
-        void defaultModel_shouldBeListed() throws Exception {
-            OpenAIProvider provider = OpenAIProvider.builder().apiKey("dummy-key").build();
-            assertTrue(provider.getAvailableModels().get(5, TimeUnit.SECONDS)
-                    .contains(provider.getDefaultModel()),
-                "Default model '" + provider.getDefaultModel() + "' is not listed");
-        }
-
-        @Test
-        @DisplayName("known context windows are registered with their size")
-        void knownContextWindows_shouldHaveTheirSize() {
-            assertEquals(128_000, ModelTokenLimits.getLimit("gpt-4o"));
-        }
-
-        @Test
-        @DisplayName("no other model is registered by the adapter")
-        void otherModels_shouldNotBeRegistered() {
-            assertFalse(ModelTokenLimits.isKnown("gpt-4.1-mini"));
         }
     }
 }

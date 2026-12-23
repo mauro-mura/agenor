@@ -135,7 +135,7 @@ import dev.agenor.core.llm.LLMProvider;
 // OpenAI
 LLMProvider openai = LLMProviderFactory.openai()
     .apiKey(System.getenv("OPENAI_API_KEY"))
-    .modelName("gpt-4.1")  // default: "gpt-4o"
+    .modelName(System.getenv("OPENAI_MODEL"))  // required: there is no default
     .temperature(0.7)
     .maxTokens(2000)
     .timeout(Duration.ofSeconds(60))
@@ -144,7 +144,7 @@ LLMProvider openai = LLMProviderFactory.openai()
 // Anthropic
 LLMProvider anthropic = LLMProviderFactory.anthropic()
     .apiKey(System.getenv("ANTHROPIC_API_KEY"))
-    .modelName("claude-sonnet-4-6")  // the default
+    .modelName(System.getenv("ANTHROPIC_MODEL"))
     .temperature(0.7)
     .maxTokens(4096)
     .build();
@@ -152,7 +152,7 @@ LLMProvider anthropic = LLMProviderFactory.anthropic()
 // Ollama (local, no API key)
 LLMProvider ollama = LLMProviderFactory.ollama()
     .baseUrl("http://localhost:11434")  // default
-    .modelName("qwen3:14b")  // any Ollama tag — default: "llama3.2"
+    .modelName("qwen3:14b")  // any Ollama tag
     .timeout(Duration.ofMinutes(2))
     .build();
 ```
@@ -173,9 +173,10 @@ LLMProvider ollama = LLMProviderFactory.ollama()
 | `AnthropicProvider` | ✅ | ✅ |
 | `OllamaProvider` | ✅ | ✅ when the model supports tools |
 
-Any model the vendor serves can be named by its id. The adapter registers the context window of
-its default model only; register any other with `ModelTokenLimits.register(id, window)`, or the
-memory manager budgets 4,096 tokens for it. `getAvailableModels()` returns the default model.
+Any model the vendor serves can be named by its id, and one must be: `build()` fails without a
+model name. Register its context window with `ModelTokenLimits.register(id, window)`, or the memory
+manager budgets 4,096 tokens for it. `getAvailableModels()` returns the model the provider was built
+with.
 
 ### Builder options (all providers)
 

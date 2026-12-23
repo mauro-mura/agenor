@@ -55,13 +55,15 @@ agenor-runtime-llm / dev.agenor.runtime.memory.llm
 
 ### LLMProviderFactory (recommended)
 
-`LLMProviderFactory` is the recommended entry point. It returns typed builders for each provider:
+`LLMProviderFactory` is the recommended entry point. It returns typed builders for each provider.
+The model name is required: vendors retire hosted models, and a default built into a release would
+stop answering with them.
 
 ```java
 // OpenAI
 LLMProvider openai = LLMProviderFactory.openai()
     .apiKey(System.getenv("OPENAI_API_KEY"))
-    .modelName("gpt-4o")           // default: gpt-4o
+    .modelName(System.getenv("OPENAI_MODEL"))
     .temperature(0.7)
     .maxTokens(2000)
     .timeout(Duration.ofSeconds(60))
@@ -70,7 +72,7 @@ LLMProvider openai = LLMProviderFactory.openai()
 // Anthropic
 LLMProvider anthropic = LLMProviderFactory.anthropic()
     .apiKey(System.getenv("ANTHROPIC_API_KEY"))
-    .modelName("claude-sonnet-4-6")  // default
+    .modelName(System.getenv("ANTHROPIC_MODEL"))
     .temperature(0.7)
     .maxTokens(4096)
     .build();
@@ -339,7 +341,7 @@ public class SupportAgent extends LLMAgent {
     public SupportAgent() {
         this.provider = LLMProviderFactory.openai()
             .apiKey(System.getenv("OPENAI_API_KEY"))
-            .modelName("gpt-4o")
+            .modelName(System.getenv("OPENAI_MODEL"))
             .build();
     }
 
@@ -517,15 +519,13 @@ public class ImportanceStrategy implements ContextWindowStrategy {
 
 ### ModelTokenLimits
 
-`ModelTokenLimits` is the registry the memory manager reads a model's context window from. Each
-adapter registers only its own default model, and the Spring Boot starter registers its own
-defaults; every other model is registered by the application that uses it:
+`ModelTokenLimits` is the registry the memory manager reads a model's context window from. It
+starts empty: the application registers the model it uses.
 
 ```java
-int limit = ModelTokenLimits.getLimit("gpt-4o");      // 128_000, OpenAIProvider's default
-int limit = ModelTokenLimits.getLimit("qwen3:14b");   // DEFAULT_LIMIT (4096) until registered
-
+ModelTokenLimits.getLimit("qwen3:14b");          // DEFAULT_LIMIT (4096) until registered
 ModelTokenLimits.register("qwen3:14b", 40_960);  // the context length `ollama show` reports
+ModelTokenLimits.getLimit("qwen3:14b");          // 40_960
 ```
 
 A name resolves by prefix as well, so `"qwen3"` covers every `qwen3:` tag. That is also why no
@@ -538,7 +538,7 @@ earlier than necessary. `SimpleTokenEstimator` logs one warning per unrecognised
 first time it is asked for that model's context window, naming the `register` call that fixes
 it; register the real limit once and the warning does not repeat.
 
-A model is named by its string id (`LLMRequest.builder().model("gpt-5")`), and each provider's
+A model is named by its string id (`LLMRequest.builder().model("qwen3:14b")`), and each provider's
 `getDefaultModel()` names the one used when none is given: the provider's `modelName`. Up to 0.42.0 each provider also had a `Models`
 enum; it was removed in 0.43.0, because a public enum of model constants goes stale the day the
 vendor ships a model it does not list, and removing a retired constant breaks the API.
@@ -646,7 +646,7 @@ boolean worthRetrying(Throwable t) {
 | Method | Default | Description |
 |--------|---------|-------------|
 | `apiKey(String)` | — | Required. `OPENAI_API_KEY` |
-| `modelName(String)` | `"gpt-4o"` | Model identifier |
+| `modelName(String)` | — | Required. Model identifier |
 | `baseUrl(String)` | OpenAI default | Custom endpoint |
 | `temperature(Double)` | `0.7` | 0.0–2.0 |
 | `maxTokens(Integer)` | `2000` | Max output tokens |
@@ -658,7 +658,7 @@ Name a model by its string id; see [ModelTokenLimits](#modeltokenlimits) for wha
 
 ### Anthropic builder options
 
-Same fields. Default model: `claude-sonnet-4-6`.
+Same fields, except that `maxTokens` defaults to `4096`.
 
 Name a model by its string id; see [ModelTokenLimits](#modeltokenlimits) for what `getAvailableModels()` does and does not return.
 
@@ -667,7 +667,7 @@ Name a model by its string id; see [ModelTokenLimits](#modeltokenlimits) for wha
 | Method | Default | Description |
 |--------|---------|-------------|
 | `baseUrl(String)` | `http://localhost:11434` | Ollama server URL |
-| `modelName(String)` | `"llama3.2"` | Local model name |
+| `modelName(String)` | — | Required. Local model name, as `ollama list` shows it |
 | `temperature(Double)` | unset | Left unset, the model's own default applies, which differs from model to model. Set it when results must be compared |
 | `timeout(Duration)` | `5m` | Longer for large local models |
 | `logRequests/logResponses` | `false` | |

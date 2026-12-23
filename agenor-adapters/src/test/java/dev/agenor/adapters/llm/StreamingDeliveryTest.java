@@ -124,7 +124,7 @@ class StreamingDeliveryTest {
     class OpenAI {
 
         private OpenAIProvider provider() {
-            OpenAIProvider p = OpenAIProvider.builder().apiKey("test-key").build();
+            OpenAIProvider p = OpenAIProvider.builder().modelName("test-model").apiKey("test-key").build();
             inject(p, "streamingModel", openAiStreamingModel);
             return p;
         }
@@ -151,7 +151,7 @@ class StreamingDeliveryTest {
     class Anthropic {
 
         private AnthropicProvider provider() {
-            AnthropicProvider p = AnthropicProvider.builder().apiKey("test-key").build();
+            AnthropicProvider p = AnthropicProvider.builder().modelName("test-model").apiKey("test-key").build();
             inject(p, "streamingModel", anthropicStreamingModel);
             return p;
         }

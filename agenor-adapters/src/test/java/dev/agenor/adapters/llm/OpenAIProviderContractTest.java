@@ -29,7 +29,7 @@ class OpenAIProviderContractTest extends LLMProviderContractTest {
 
     @BeforeEach
     void setUp() {
-        provider = OpenAIProvider.builder().apiKey("test-key").build();
+        provider = OpenAIProvider.builder().modelName("test-model").apiKey("test-key").build();
         inject(provider, "chatModel", chatModel);
         inject(provider, "streamingModel", streamingModel);
     }
@@ -41,7 +41,7 @@ class OpenAIProviderContractTest extends LLMProviderContractTest {
 
     @Override
     protected String builtWithModel() {
-        return "gpt-4o";
+        return "test-model";
     }
 
     @Override

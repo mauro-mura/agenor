@@ -131,7 +131,8 @@ public interface LLMProvider {
      * Get the default model for this provider.
      *
      * <p>This is the model a request naming none reaches: the one the provider was
-     * built with, or the provider's own default when it was built without one.
+     * built with. The bundled adapters have no default of their own, and cannot be
+     * built without a model name.
      *
      * @return the default model name, or null if no default is available
      */

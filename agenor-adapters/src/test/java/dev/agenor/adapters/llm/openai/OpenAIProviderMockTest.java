@@ -42,6 +42,7 @@ class OpenAIProviderMockTest {
         void chat_withSuccessfulResponse_shouldBuildCompleteResponse() {
             // Given
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .build();
 
@@ -423,6 +424,7 @@ class OpenAIProviderMockTest {
         @DisplayName("should allow multiple builds from same builder")
         void builder_multipleBuild_shouldCreateSeparateInstances() {
             OpenAIProvider.Builder builder = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key");
 
             OpenAIProvider provider1 = builder.build();
@@ -479,6 +481,7 @@ class OpenAIProviderMockTest {
         @DisplayName("should handle multiple concurrent chat requests")
         void chat_withConcurrentRequests_shouldHandleAll() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .build();
 
@@ -499,6 +502,7 @@ class OpenAIProviderMockTest {
         @DisplayName("should handle multiple streaming requests")
         void chatStream_withConcurrentRequests_shouldHandleAll() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .build();
 

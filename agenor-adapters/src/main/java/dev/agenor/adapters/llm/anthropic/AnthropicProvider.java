@@ -24,23 +24,6 @@ public class AnthropicProvider implements LLMProvider {
     private final AnthropicStreamingChatModel streamingModel;
     private final String modelName;
 
-    /** The model a provider built without {@code modelName} uses. */
-    private static final String DEFAULT_MODEL = "claude-sonnet-4-6";
-
-    /**
-     * The context window of {@link #DEFAULT_MODEL}, registered so that a provider built with no
-     * model name gets a memory budget that fits it. Any other model gets
-     * {@link ModelTokenLimits#DEFAULT_LIMIT}, with a warning, until the application registers its
-     * window with {@link ModelTokenLimits#register}. The adapter keeps no catalogue of models: one
-     * goes stale the day the vendor ships a model it does not list, and through prefix matching a
-     * stale entry gives a newer model the wrong window without a warning.
-     */
-    private static final int DEFAULT_MODEL_CONTEXT_WINDOW = 200_000;
-
-    static {
-        ModelTokenLimits.register(DEFAULT_MODEL, DEFAULT_MODEL_CONTEXT_WINDOW);
-    }
-
     private AnthropicProvider(Builder builder) {
         this.modelName = builder.modelName;
         this.chatModel = AnthropicChatModel.builder()
@@ -230,7 +213,7 @@ public class AnthropicProvider implements LLMProvider {
     public static class Builder {
         private String apiKey;
         private String baseUrl;
-        private String modelName = DEFAULT_MODEL;
+        private String modelName;
         private Double temperature = 0.7;
         private Integer maxTokens = 4096;
         private Duration timeout = Duration.ofSeconds(60);
@@ -247,7 +230,13 @@ public class AnthropicProvider implements LLMProvider {
             return this;
         }
 
-        /** The model, by the id Anthropic gives it; default {@code "claude-sonnet-4-6"}. */
+        /**
+         * The model, by the id Anthropic gives it. Required: the vendor retires models, so a
+         * default built in here would stop answering.
+         *
+         * <p>Register its context window with {@link ModelTokenLimits#register}, or the memory
+         * manager budgets {@link ModelTokenLimits#DEFAULT_LIMIT} tokens for it, with a warning.
+         */
         public Builder modelName(String modelName) {
             this.modelName = modelName;
             return this;
@@ -282,6 +271,9 @@ public class AnthropicProvider implements LLMProvider {
         public AnthropicProvider build() {
             if (apiKey == null || apiKey.isBlank()) {
                 throw new IllegalArgumentException("API key is required");
+            }
+            if (modelName == null || modelName.isBlank()) {
+                throw new IllegalArgumentException("Model name is required");
             }
             return new AnthropicProvider(this);
         }

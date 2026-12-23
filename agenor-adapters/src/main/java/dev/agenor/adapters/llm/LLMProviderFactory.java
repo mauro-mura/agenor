@@ -10,18 +10,18 @@ import dev.agenor.adapters.llm.ollama.OllamaProvider;
  * <p>Provides convenient builder access for all supported LLM providers:
  * OpenAI, Anthropic, and Ollama.
  *
- * <p>Example usage:
+ * <p>Every builder needs a model name: there is no default. Example usage:
  * <pre>{@code
  * // OpenAI
  * LLMProvider openai = LLMProviderFactory.openai()
  *     .apiKey(System.getenv("OPENAI_API_KEY"))
- *     .modelName("gpt-4")
+ *     .modelName(System.getenv("OPENAI_MODEL"))
  *     .build();
  *
  * // Anthropic
  * LLMProvider anthropic = LLMProviderFactory.anthropic()
  *     .apiKey(System.getenv("ANTHROPIC_API_KEY"))
- *     .modelName("claude-3-5-sonnet-20241022")
+ *     .modelName(System.getenv("ANTHROPIC_MODEL"))
  *     .build();
  *
  * // Ollama (local)

@@ -62,7 +62,7 @@ class ResponseIdFallbackTest {
         @DisplayName("does not throw, and generates an id, when the response carries none")
         void generatesAnIdWhenTheResponseHasNone() throws Exception {
             when(openAiChatModel.chat(any(ChatRequest.class))).thenReturn(RESPONSE_WITH_NO_ID);
-            OpenAIProvider provider = OpenAIProvider.builder().apiKey("test-key").build();
+            OpenAIProvider provider = OpenAIProvider.builder().modelName("test-model").apiKey("test-key").build();
             inject(provider, "chatModel", openAiChatModel);
 
             LLMResponse response = provider.chat(request()).get(5, TimeUnit.SECONDS);
@@ -79,7 +79,7 @@ class ResponseIdFallbackTest {
         @DisplayName("does not throw, and generates an id, when the response carries none")
         void generatesAnIdWhenTheResponseHasNone() throws Exception {
             when(anthropicChatModel.chat(any(ChatRequest.class))).thenReturn(RESPONSE_WITH_NO_ID);
-            AnthropicProvider provider = AnthropicProvider.builder().apiKey("test-key").build();
+            AnthropicProvider provider = AnthropicProvider.builder().modelName("test-model").apiKey("test-key").build();
             inject(provider, "chatModel", anthropicChatModel);
 
             LLMResponse response = provider.chat(request()).get(5, TimeUnit.SECONDS);

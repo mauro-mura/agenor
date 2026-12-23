@@ -65,7 +65,7 @@ class ModelResolutionTest {
     class OpenAI {
 
         private OpenAIProvider provider() {
-            OpenAIProvider p = OpenAIProvider.builder().apiKey("test-key").build();
+            OpenAIProvider p = OpenAIProvider.builder().modelName("test-model").apiKey("test-key").build();
             inject(p, "chatModel", openAiChatModel);
             return p;
         }
@@ -92,7 +92,7 @@ class ModelResolutionTest {
             provider().chat(request(null)).get(5, TimeUnit.SECONDS);
 
             verify(openAiChatModel).chat(captor.capture());
-            assertThat(captor.getValue().modelName()).isEqualTo("gpt-4o");
+            assertThat(captor.getValue().modelName()).isEqualTo("test-model");
         }
 
         @Test
@@ -104,7 +104,7 @@ class ModelResolutionTest {
             provider().chat(request("   ")).get(5, TimeUnit.SECONDS);
 
             verify(openAiChatModel).chat(captor.capture());
-            assertThat(captor.getValue().modelName()).isEqualTo("gpt-4o");
+            assertThat(captor.getValue().modelName()).isEqualTo("test-model");
         }
     }
 
@@ -117,7 +117,7 @@ class ModelResolutionTest {
     class Anthropic {
 
         private AnthropicProvider provider() {
-            AnthropicProvider p = AnthropicProvider.builder().apiKey("test-key").build();
+            AnthropicProvider p = AnthropicProvider.builder().modelName("test-model").apiKey("test-key").build();
             inject(p, "chatModel", anthropicChatModel);
             return p;
         }
@@ -145,7 +145,7 @@ class ModelResolutionTest {
 
             verify(anthropicChatModel).chat(captor.capture());
             assertThat(captor.getValue().modelName())
-                    .isEqualTo("claude-sonnet-4-6");
+                    .isEqualTo("test-model");
         }
     }
 

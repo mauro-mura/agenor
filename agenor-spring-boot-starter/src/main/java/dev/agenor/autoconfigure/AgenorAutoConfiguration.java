@@ -7,7 +7,6 @@ import dev.agenor.core.directory.AgentRegistry;
 import dev.agenor.core.directory.AgentResolver;
 import dev.agenor.core.hitl.ApprovalGate;
 import dev.agenor.core.llm.LLMProvider;
-import dev.agenor.core.memory.llm.ModelTokenLimits;
 import dev.agenor.core.messaging.MessageDispatcher;
 import dev.agenor.core.telemetry.AgenorTelemetry;
 import dev.agenor.runtime.AgenorRuntime;
@@ -303,27 +302,7 @@ public class AgenorAutoConfiguration {
     @ConditionalOnClass(name = "dev.agenor.adapters.llm.LLMProviderFactory")
     static class LlmConfiguration {
 
-        // One name per default, not a string repeated at each call site. Deliberately not
-        // OpenAIProvider.getDefaultModel() / AnthropicProvider.getDefaultModel(): those return
-        // "gpt-4o" and "claude-sonnet-4-6", and matching them would silently move a Spring Boot
-        // user from the smaller, cheaper model this starter has always defaulted to onto a
-        // larger, pricier one nobody asked to change.
-        // The Anthropic default is a dated id on purpose: claude-3-haiku-20240307 answered 404 on
-        // 2026-10-07, and was replaced by the dated id of its successor.
-        private static final String DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
-        private static final String DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-5-20251001";
-        private static final String DEFAULT_OLLAMA_MODEL = "llama3.2";
         private static final String DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
-
-        // The adapters register only their own default's context window, so the starter
-        // registers its own; a default that changes changes its window on the line beside it.
-        // Any other model gets ModelTokenLimits.DEFAULT_LIMIT, with a warning, until the
-        // application registers it.
-        static {
-            ModelTokenLimits.register(DEFAULT_OPENAI_MODEL, 128_000);
-            ModelTokenLimits.register(DEFAULT_ANTHROPIC_MODEL, 200_000);
-            ModelTokenLimits.register(DEFAULT_OLLAMA_MODEL, 128_000);
-        }
 
         @Bean
         @ConditionalOnMissingBean(LLMProvider.class)
@@ -332,7 +311,7 @@ public class AgenorAutoConfiguration {
                 ObjectProvider<AgenorTelemetry> telemetry) {
             AgenorProperties.Llm llm = props.llm();
             requireApiKey(llm, "openai");
-            String model = effectiveModel(llm, DEFAULT_OPENAI_MODEL);
+            String model = requireModel(llm, "openai");
             log.info("Creating OpenAI LLMProvider (model={})", model);
             var builder = dev.agenor.adapters.llm.LLMProviderFactory.openai()
                     .apiKey(llm.apiKey())
@@ -348,7 +327,7 @@ public class AgenorAutoConfiguration {
                 ObjectProvider<AgenorTelemetry> telemetry) {
             AgenorProperties.Llm llm = props.llm();
             requireApiKey(llm, "anthropic");
-            String model = effectiveModel(llm, DEFAULT_ANTHROPIC_MODEL);
+            String model = requireModel(llm, "anthropic");
             log.info("Creating Anthropic LLMProvider (model={})", model);
             return traced(dev.agenor.adapters.llm.LLMProviderFactory.anthropic()
                     .apiKey(llm.apiKey())
@@ -363,7 +342,7 @@ public class AgenorAutoConfiguration {
                 ObjectProvider<AgenorTelemetry> telemetry) {
             AgenorProperties.Llm llm = props.llm();
             String baseUrl = llm.baseUrl() != null ? llm.baseUrl() : DEFAULT_OLLAMA_BASE_URL;
-            String model = effectiveModel(llm, DEFAULT_OLLAMA_MODEL);
+            String model = requireModel(llm, "ollama");
             log.info("Creating Ollama LLMProvider (baseUrl={}, model={})", baseUrl, model);
             return traced(dev.agenor.adapters.llm.LLMProviderFactory.ollama()
                     .baseUrl(baseUrl)
@@ -397,8 +376,13 @@ public class AgenorAutoConfiguration {
                     : new InstrumentedLLMProvider(provider, t);
         }
 
-        private static String effectiveModel(AgenorProperties.Llm llm, String defaultModel) {
-            return llm.model() != null && !llm.model().isBlank() ? llm.model() : defaultModel;
+        /** No default: a hosted model is retired sooner or later, and a default goes with it. */
+        private static String requireModel(AgenorProperties.Llm llm, String provider) {
+            if (llm.model() == null || llm.model().isBlank()) {
+                throw new IllegalStateException(
+                        "agenor.llm.model must be set when agenor.llm.provider=" + provider);
+            }
+            return llm.model();
         }
 
         private static void requireApiKey(AgenorProperties.Llm llm, String provider) {

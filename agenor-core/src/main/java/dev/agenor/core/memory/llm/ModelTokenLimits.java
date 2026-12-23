@@ -9,12 +9,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * Registry of LLM model context window sizes (in tokens).
  *
  * <p>This class is a pure registry: it stores token limits but does NOT
- * pre-register any vendor-specific models. Each adapter registers the window of its own
- * default model, and nothing else: a list of vendor models goes stale, and through the prefix
- * match in {@link #getLimit(String)} a stale entry hands a newer model the wrong window without
- * the warning an unregistered one gets.
+ * pre-register any vendor-specific models, and neither do the adapters: a list of vendor models
+ * goes stale, and through the prefix match in {@link #getLimit(String)} a stale entry hands a
+ * newer model the wrong window without the warning an unregistered one gets.
  *
- * <p>Any other model is registered by the application that uses it, at any time:
+ * <p>The application registers the model it uses, at any time:
  * <pre>{@code
  * ModelTokenLimits.register("my-custom-model", 32_768);
  * }</pre>

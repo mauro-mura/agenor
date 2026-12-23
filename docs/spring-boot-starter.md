@@ -234,20 +234,16 @@ agenor:
 |-----|---------|-------------|
 | `provider` | `none` | LLM provider (`none`, `openai`, `anthropic`, `ollama`) |
 | `api-key` | — | API key (required for `openai` and `anthropic`) |
-| `model` | provider default | Model name |
-| `base-url` | `http://localhost:11434` | Base URL (used by `ollama` only) |
+| `model` | — | Model name (required unless `provider` is `none`) |
+| `base-url` | — | Server URL. For `ollama`, `http://localhost:11434` when unset; for `openai`, an OpenAI-compatible endpoint. Not read for `anthropic` |
 
 When `provider=none` (default), no `LLMProvider` bean is created. When a non-`none` provider
 is set, `agenor-adapters` must be on the classpath — the starter will fail fast with a clear
 error message otherwise.
 
-Provider defaults:
-
-| Provider | Default model |
-|----------|--------------|
-| `openai` | `gpt-4o-mini` |
-| `anthropic` | `claude-haiku-4-5-20251001` |
-| `ollama` | `llama3.2` |
+The starter has no default model, and the application does not start without `agenor.llm.model`. An
+agent with [LLM memory](llm-integration.md#modeltokenlimits) also needs the model's context window,
+registered once at startup with `ModelTokenLimits.register`.
 
 ## LLM Provider Bean and Agent Injection
 

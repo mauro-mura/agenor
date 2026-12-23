@@ -84,13 +84,13 @@ class FinishReasonSpellingTest {
     private LLMProvider provider(Provider which) {
         return switch (which) {
             case OPENAI -> {
-                OpenAIProvider p = OpenAIProvider.builder().apiKey("test-key").build();
+                OpenAIProvider p = OpenAIProvider.builder().modelName("test-model").apiKey("test-key").build();
                 inject(p, "chatModel", openAiChatModel);
                 inject(p, "streamingModel", openAiStreamingModel);
                 yield p;
             }
             case ANTHROPIC -> {
-                AnthropicProvider p = AnthropicProvider.builder().apiKey("test-key").build();
+                AnthropicProvider p = AnthropicProvider.builder().modelName("test-model").apiKey("test-key").build();
                 inject(p, "chatModel", anthropicChatModel);
                 inject(p, "streamingModel", anthropicStreamingModel);
                 yield p;

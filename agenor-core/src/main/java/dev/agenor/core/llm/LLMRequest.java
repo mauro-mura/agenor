@@ -25,7 +25,7 @@ import java.util.Objects;
  * <p>Explicit per-request model override:
  * <pre>{@code
  * LLMRequest request = LLMRequest.builder()
- *     .model("gpt-4o")
+ *     .model("qwen3:14b")
  *     .addMessage(LLMMessage.user("Solve this complex problem..."))
  *     .build();
  * }</pre>

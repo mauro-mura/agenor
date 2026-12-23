@@ -25,9 +25,10 @@ public class LLMResponseGenerator {
     private final String modelName;
     private final long timeoutSeconds;
 
+    /** @param modelName the model to ask for, or {@code null} for the one the provider was built with */
     public LLMResponseGenerator(LLMProvider provider, String modelName) {
         this.provider = provider;
-        this.modelName = modelName != null ? modelName : "gpt-4o-mini";
+        this.modelName = modelName;
         this.timeoutSeconds = 30;
     }
 

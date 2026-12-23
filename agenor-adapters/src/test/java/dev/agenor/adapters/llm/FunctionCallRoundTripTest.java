@@ -76,7 +76,7 @@ class FunctionCallRoundTripTest {
     class OpenAI {
 
         private OpenAIProvider provider() {
-            OpenAIProvider p = OpenAIProvider.builder().apiKey("test-key").build();
+            OpenAIProvider p = OpenAIProvider.builder().modelName("test-model").apiKey("test-key").build();
             inject(p, "chatModel", openAiChatModel);
             return p;
         }
@@ -156,7 +156,7 @@ class FunctionCallRoundTripTest {
     class Anthropic {
 
         private AnthropicProvider provider() {
-            AnthropicProvider p = AnthropicProvider.builder().apiKey("test-key").build();
+            AnthropicProvider p = AnthropicProvider.builder().modelName("test-model").apiKey("test-key").build();
             inject(p, "chatModel", anthropicChatModel);
             return p;
         }

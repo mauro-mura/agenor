@@ -1,7 +1,6 @@
 package dev.agenor.adapters.llm.ollama;
 
 import dev.agenor.core.llm.*;
-import dev.agenor.core.memory.llm.ModelTokenLimits;
 import dev.langchain4j.model.ollama.OllamaChatModel;
 import dev.langchain4j.model.ollama.OllamaStreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -11,7 +10,6 @@ import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import dev.langchain4j.model.output.FinishReason;
 import dev.langchain4j.model.output.TokenUsage;
 import dev.langchain4j.data.message.AiMessage;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -328,7 +326,7 @@ class OllamaProviderTest {
         @Test
         @DisplayName("should convert SYSTEM message correctly")
         void convertMessage_systemRole_shouldReturnSystemMessage() {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
             LLMRequest request = LLMRequest.builder()
                     .addMessage(LLMMessage.system("System prompt"))
                     .addMessage(LLMMessage.user("User message"))
@@ -342,7 +340,7 @@ class OllamaProviderTest {
         @Test
         @DisplayName("should convert USER message correctly")
         void convertMessage_userRole_shouldReturnUserMessage() {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
             LLMRequest request = LLMRequest.builder()
                     .addMessage(LLMMessage.user("User message"))
                     .build();
@@ -353,7 +351,7 @@ class OllamaProviderTest {
         @Test
         @DisplayName("should convert ASSISTANT message correctly")
         void convertMessage_assistantRole_shouldReturnAiMessage() {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
             LLMRequest request = LLMRequest.builder()
                     .addMessage(LLMMessage.user("User message"))
                     .addMessage(LLMMessage.assistant("Assistant response"))
@@ -370,7 +368,7 @@ class OllamaProviderTest {
         @Test
         @DisplayName("should map TokenUsage correctly")
         void mapUsage_withValidTokenUsage_shouldReturnUsage() {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
             TokenUsage tokenUsage = new TokenUsage(100, 50, 150);
 
             LLMResponse.Usage result = invokeMapUsage(provider, tokenUsage);
@@ -384,7 +382,7 @@ class OllamaProviderTest {
         @Test
         @DisplayName("should handle null TokenUsage")
         void mapUsage_withNull_shouldReturnNull() {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
             LLMResponse.Usage result = invokeMapUsage(provider, null);
             assertNull(result);
         }
@@ -407,29 +405,29 @@ class OllamaProviderTest {
         @Test
         @DisplayName("should return correct provider name")
         void getProviderName_shouldReturnOllama() {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
             assertEquals("Ollama", provider.getProviderName());
         }
 
         @Test
         @DisplayName("should indicate function calling support")
         void supportsFunctionCalling_shouldReturnTrue() {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
             assertTrue(provider.supportsFunctionCalling());
         }
 
         @Test
         @DisplayName("should indicate streaming support")
         void supportsStreaming_shouldReturnTrue() {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
             assertTrue(provider.supportsStreaming());
         }
 
         @Test
-        @DisplayName("should return correct default model")
-        void getDefaultModel_shouldReturnLlama32() {
-            OllamaProvider provider = OllamaProvider.builder().build();
-            assertEquals("llama3.2", provider.getDefaultModel());
+        @DisplayName("reports the model it was built with")
+        void getDefaultModel_shouldReturnTheConfiguredModel() {
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
+            assertEquals("test-model", provider.getDefaultModel());
         }
     }
 
@@ -440,7 +438,7 @@ class OllamaProviderTest {
         @Test
         @DisplayName("should return non-empty model list")
         void getAvailableModels_shouldNotBeEmpty() throws Exception {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
             List<String> models = provider.getAvailableModels().get(5, TimeUnit.SECONDS);
 
             assertNotNull(models);
@@ -448,16 +446,16 @@ class OllamaProviderTest {
         }
 
         @Test
-        @DisplayName("lists only the default model: the adapter keeps no catalogue")
-        void getAvailableModels_shouldListOnlyTheDefault() throws Exception {
-            OllamaProvider provider = OllamaProvider.builder().build();
-            assertEquals(List.of("llama3.2"), provider.getAvailableModels().get(5, TimeUnit.SECONDS));
+        @DisplayName("lists only the model it was built with: the adapter keeps no catalogue")
+        void getAvailableModels_shouldListOnlyTheConfiguredModel() throws Exception {
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
+            assertEquals(List.of("test-model"), provider.getAvailableModels().get(5, TimeUnit.SECONDS));
         }
 
         @Test
         @DisplayName("should return consistent list across calls")
         void getAvailableModels_calledMultipleTimes_shouldReturnSame() throws Exception {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
             List<String> models1 = provider.getAvailableModels().get(5, TimeUnit.SECONDS);
             List<String> models2 = provider.getAvailableModels().get(5, TimeUnit.SECONDS);
 
@@ -466,62 +464,9 @@ class OllamaProviderTest {
         }
     }
 
-    @Nested
-    @DisplayName("Token Limit Registration")
-    class TokenLimitRegistrationTests {
-
-        @BeforeEach
-        void triggerClassLoad() {
-            OllamaProvider.builder().build();
-        }
-
-        @Test
-        @DisplayName("every listed model must be registered in ModelTokenLimits")
-        void listedModels_shouldBeRegistered() throws Exception {
-            List<String> models = OllamaProvider.builder().build().getAvailableModels().get(5, TimeUnit.SECONDS);
-            assertFalse(models.isEmpty());
-            models.forEach(id ->
-                assertTrue(ModelTokenLimits.hasModel(id), id + " missing from ModelTokenLimits"));
-        }
-
-        @Test
-        @DisplayName("getDefaultModel() must be a listed model")
-        void defaultModel_shouldBeListed() throws Exception {
-            OllamaProvider provider = OllamaProvider.builder().build();
-            assertTrue(provider.getAvailableModels().get(5, TimeUnit.SECONDS)
-                    .contains(provider.getDefaultModel()),
-                "Default model '" + provider.getDefaultModel() + "' is not listed");
-        }
-
-        @Test
-        @DisplayName("known context windows are registered with their size")
-        void knownContextWindows_shouldHaveTheirSize() {
-            assertEquals(128_000, ModelTokenLimits.getLimit("llama3.2"));
-            assertEquals(128_000, ModelTokenLimits.getLimit("llama3.2:3b"));
-        }
-
-        @Test
-        @DisplayName("a newer model is not given an older family's window by prefix")
-        void newerModel_shouldNotInheritAStaleWindow() {
-            // With the catalogue, "gemma4:31b" matched the "gemma" entry and got 8,192 tokens
-            // without a warning. Unregistered, it falls back to the default with one.
-            assertFalse(ModelTokenLimits.isKnown("gemma4:31b"));
-            assertFalse(ModelTokenLimits.isKnown("llama3.3:70b"));
-        }
-
-        @Test
-        @DisplayName("builder modelName(String) should accept versioned tag")
-        void builderModelNameString_shouldAcceptVersionedTag() {
-            OllamaProvider provider = OllamaProvider.builder()
-                .modelName("llama3.1:70b")
-                .build();
-            assertNotNull(provider);
-        }
-    }
-
     private OllamaProvider createProviderWithMocks(OllamaChatModel chatModel, OllamaStreamingChatModel streamingModel) {
         try {
-            OllamaProvider provider = OllamaProvider.builder().build();
+            OllamaProvider provider = OllamaProvider.builder().modelName("test-model").build();
 
             Field chatModelField = OllamaProvider.class.getDeclaredField("chatModel");
             chatModelField.setAccessible(true);

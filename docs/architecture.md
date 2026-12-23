@@ -129,24 +129,25 @@ The `agenor-adapters` module provides concrete implementations of core interface
 
 All three providers implement `LLMProvider` from `agenor-core`:
 
-- **OpenAIProvider**: OpenAI REST API (GPT-4, GPT-3.5, etc.). Supports streaming and function calling.
-- **AnthropicProvider**: Anthropic API (Claude 3 Opus, Sonnet, Haiku). Supports streaming and function calling.
-- **OllamaProvider**: Local Ollama server. Supports any model available on the local instance, and
-  streaming. It does not support function calling.
+- **OpenAIProvider**: OpenAI REST API, and any OpenAI-compatible endpoint. Supports streaming and function calling.
+- **AnthropicProvider**: Anthropic API. Supports streaming and function calling.
+- **OllamaProvider**: Local Ollama server. Supports any model available on the local instance,
+  streaming, and function calling when the model does.
 
-All three take the model per request: `LLMRequest.model()` wins over the model the provider was
-built with, and the response is labelled with the one that answered.
+None has a default model: `modelName` is required. All three take the model per request:
+`LLMRequest.model()` wins over the model the provider was built with, and the response is labelled
+with the one that answered.
 
 **LLMProviderFactory** is the recommended entry point. It hands back a builder per provider, so user code names the factory rather than the implementation class:
 
 ```java
 LLMProvider openAI    = LLMProviderFactory.openai()
                             .apiKey(System.getenv("OPENAI_API_KEY"))
-                            .modelName("gpt-4o")
+                            .modelName(System.getenv("OPENAI_MODEL"))
                             .build();
 LLMProvider anthropic = LLMProviderFactory.anthropic()
                             .apiKey(System.getenv("ANTHROPIC_API_KEY"))
-                            .modelName("claude-sonnet-4-6")
+                            .modelName(System.getenv("ANTHROPIC_MODEL"))
                             .build();
 LLMProvider ollama    = LLMProviderFactory.ollama()          // no key needed
                             .modelName("llama3.2")

@@ -94,15 +94,16 @@ backend with `LLM_BACKEND`.
 | `LLM_BACKEND` | Requires | Cost | Notes |
 |----------------|----------|------|-------|
 | _(unset)_ / `ollama` | — | **Free, local** | Default. Install from [ollama.com](https://ollama.com), then `ollama pull llama3.2`. Override host/model with `OLLAMA_BASE_URL`/`OLLAMA_MODEL`. |
-| `groq` | `GROQ_API_KEY` | **Free tier** | Cloud, OpenAI-compatible endpoint, fast, supports function calling. Get a key at [console.groq.com](https://console.groq.com/keys). |
-| `openai` | `OPENAI_API_KEY` | Paid | |
-| `anthropic` | `ANTHROPIC_API_KEY` | Paid | |
+| `groq` | `GROQ_API_KEY`, `GROQ_MODEL` | **Free tier** | Cloud, OpenAI-compatible endpoint, fast, supports function calling. Get a key at [console.groq.com](https://console.groq.com/keys). |
+| `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL` | Paid | |
+| `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Paid | |
 
-Example: `LLM_BACKEND=groq GROQ_API_KEY=... mvn exec:java -pl agenor-examples ...`
+Example: `LLM_BACKEND=groq GROQ_API_KEY=... GROQ_MODEL=openai/gpt-oss-20b mvn exec:java -pl agenor-examples ...`
 
-Optional model overrides: `OPENAI_MODEL`, `GROQ_MODEL`, `ANTHROPIC_MODEL`,
-`OLLAMA_MODEL`. See `dev.agenor.examples.llm.ExampleLLMProvider` for the
-selection logic used by every example below.
+A hosted backend has no default model: vendors retire them, so you name one your
+account can use. Only local Ollama has a default, `llama3.2`, which `OLLAMA_MODEL`
+overrides. See `dev.agenor.examples.llm.ExampleLLMProvider` for the selection
+logic used by every example below.
 
 **Embeddings pick a backend the same way**, through `EMBEDDING_BACKEND` and
 `dev.agenor.examples.llm.ExampleEmbeddingProvider`. Only `SupportChatbotExample`

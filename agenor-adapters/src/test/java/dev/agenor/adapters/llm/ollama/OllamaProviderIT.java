@@ -194,6 +194,7 @@ class OllamaProviderIT {
         pullModel(ollamaUrl, "qwen2.5:0.5b");
 
         OllamaProvider provider = OllamaProvider.builder()
+                .modelName("qwen2.5:0.5b")
                 .baseUrl(ollamaUrl)
                 .timeout(Duration.ofMinutes(2))
                 .build();
@@ -202,7 +203,7 @@ class OllamaProviderIT {
         List<String> models = modelsFuture.get(30, TimeUnit.SECONDS);
 
         assertNotNull(models);
-        // Note: getAvailableModels() returns the default list, not actual Ollama models
+        // Note: getAvailableModels() returns the configured model, not the actual Ollama models
         // This is by design in the current implementation
         assertFalse(models.isEmpty());
 

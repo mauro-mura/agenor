@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING: the LLM providers and the Spring Boot starter have no default model.** A vendor retires
+  a hosted model, and the default of a published version stops answering with it: OpenAI shuts down
+  `gpt-4o` and `gpt-4o-mini`, the two defaults here, on 2027-01-14. Building a provider without a
+  model name now fails at once, and so does starting an application without `agenor.llm.model`. No
+  context window is registered either: a model you do not register gets a budget of 4,096 tokens,
+  with a warning. The examples keep a default for local Ollama only.
+  Migration: call `modelName(...)` on the builder or set `agenor.llm.model`, and register the window
+  with `ModelTokenLimits.register(model, tokens)` if an agent uses LLM memory. Version 0.43.0 accepts
+  all three already.
+
 ### Added
 
 - **`ToolLoop` runs the function calls a model asks for, until it answers.** It takes the provider,

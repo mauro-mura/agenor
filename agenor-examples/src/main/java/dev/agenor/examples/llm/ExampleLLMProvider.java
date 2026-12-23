@@ -2,6 +2,7 @@ package dev.agenor.examples.llm;
 
 import dev.agenor.adapters.llm.LLMProviderFactory;
 import dev.agenor.core.llm.LLMProvider;
+import dev.agenor.core.memory.llm.ModelTokenLimits;
 
 import java.time.Duration;
 
@@ -16,9 +17,11 @@ import java.time.Duration;
  *   <li>{@code LLM_BACKEND} unset or {@code ollama} (default) — local Ollama,
  *       {@code OLLAMA_BASE_URL}/{@code OLLAMA_MODEL} override host/model.</li>
  *   <li>{@code LLM_BACKEND=groq} — Groq's free-tier, OpenAI-compatible endpoint;
- *       requires {@code GROQ_API_KEY}.</li>
- *   <li>{@code LLM_BACKEND=openai} — OpenAI (paid); requires {@code OPENAI_API_KEY}.</li>
- *   <li>{@code LLM_BACKEND=anthropic} — Anthropic (paid); requires {@code ANTHROPIC_API_KEY}.</li>
+ *       requires {@code GROQ_API_KEY} and {@code GROQ_MODEL}.</li>
+ *   <li>{@code LLM_BACKEND=openai} — OpenAI (paid); requires {@code OPENAI_API_KEY} and
+ *       {@code OPENAI_MODEL}.</li>
+ *   <li>{@code LLM_BACKEND=anthropic} — Anthropic (paid); requires {@code ANTHROPIC_API_KEY}
+ *       and {@code ANTHROPIC_MODEL}.</li>
  * </ul>
  *
  * <p>Note: every backend here passes functions to the model. With Ollama it depends on the
@@ -28,14 +31,15 @@ import java.time.Duration;
 public final class ExampleLLMProvider {
 
     private static final String GROQ_BASE_URL = "https://api.groq.com/openai/v1";
-    private static final String DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
-    // Groq retires models: llama-3.3-70b-versatile answered 404 model_not_found on 2026-10-06.
-    // This one ran AIAssistantExample, tool calls included, the same day. Override with GROQ_MODEL.
-    private static final String DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
-    // claude-3-haiku-20240307 answered 404 not_found_error on 2026-10-07.
-    private static final String DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-5-20251001";
+    // Only the local backend has a default: a model already pulled keeps answering, a hosted one is
+    // retired by its vendor.
     private static final String DEFAULT_OLLAMA_MODEL = "llama3.2";
     private static final String DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
+
+    static {
+        // The context length `ollama show llama3.2` reports; without it a memory budget is 4,096.
+        ModelTokenLimits.register(DEFAULT_OLLAMA_MODEL, 128_000);
+    }
 
     private ExampleLLMProvider() {
     }
@@ -93,7 +97,7 @@ public final class ExampleLLMProvider {
 
         private LLMProvider buildGroq() {
             String apiKey = requireEnv("GROQ_API_KEY", "groq");
-            String model = System.getenv().getOrDefault("GROQ_MODEL", DEFAULT_GROQ_MODEL);
+            String model = requireEnv("GROQ_MODEL", "groq");
 
             LLMProvider provider = LLMProviderFactory.openai()
                     .apiKey(apiKey)
@@ -109,7 +113,7 @@ public final class ExampleLLMProvider {
 
         private LLMProvider buildOpenAI() {
             String apiKey = requireEnv("OPENAI_API_KEY", "openai");
-            String model = System.getenv().getOrDefault("OPENAI_MODEL", DEFAULT_OPENAI_MODEL);
+            String model = requireEnv("OPENAI_MODEL", "openai");
 
             LLMProvider provider = LLMProviderFactory.openai()
                     .apiKey(apiKey)
@@ -124,7 +128,7 @@ public final class ExampleLLMProvider {
 
         private LLMProvider buildAnthropic() {
             String apiKey = requireEnv("ANTHROPIC_API_KEY", "anthropic");
-            String model = System.getenv().getOrDefault("ANTHROPIC_MODEL", DEFAULT_ANTHROPIC_MODEL);
+            String model = requireEnv("ANTHROPIC_MODEL", "anthropic");
 
             LLMProvider provider = LLMProviderFactory.anthropic()
                     .apiKey(apiKey)

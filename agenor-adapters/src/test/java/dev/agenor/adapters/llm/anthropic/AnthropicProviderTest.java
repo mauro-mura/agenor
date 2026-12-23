@@ -19,7 +19,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
-import dev.agenor.core.memory.llm.ModelTokenLimits;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -64,6 +63,7 @@ class AnthropicProviderTest {
     private AnthropicProvider createProviderWithMocks() {
         try {
             AnthropicProvider provider = AnthropicProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-anthropic-key")
                     .build();
 
@@ -327,18 +327,8 @@ class AnthropicProviderTest {
     // -----------------------------------------------------------------------
 
     @Test
-    void getAvailableModels_shouldReturnClaudeModels() throws Exception {
-        AnthropicProvider provider = AnthropicProvider.builder().apiKey("test-key").build();
-        List<String> models = provider.getAvailableModels().get(5, TimeUnit.SECONDS);
-
-        assertNotNull(models);
-        assertFalse(models.isEmpty());
-        assertTrue(models.stream().anyMatch(m -> m.contains("claude")));
-    }
-
-    @Test
     void getProviderName_shouldReturnAnthropic() {
-        AnthropicProvider provider = AnthropicProvider.builder().apiKey("test-key").build();
+        AnthropicProvider provider = AnthropicProvider.builder().modelName("test-model").apiKey("test-key").build();
         assertEquals("Anthropic", provider.getProviderName());
     }
 
@@ -349,13 +339,13 @@ class AnthropicProviderTest {
     @Test
     void builder_withNullApiKey_shouldThrow() {
         assertThrows(IllegalArgumentException.class, () ->
-                AnthropicProvider.builder().build());
+                AnthropicProvider.builder().modelName("test-model").build());
     }
 
     @Test
     void builder_withBlankApiKey_shouldThrow() {
         assertThrows(IllegalArgumentException.class, () ->
-                AnthropicProvider.builder().apiKey("  ").build());
+                AnthropicProvider.builder().modelName("test-model").apiKey("  ").build());
     }
 
     @Test
@@ -392,6 +382,7 @@ class AnthropicProviderTest {
         @DisplayName("should build successfully with minimal config")
         void build_withMinimalConfig_shouldSucceed() {
             LLMProvider provider = LLMProviderFactory.anthropic()
+                    .modelName("test-model")
                     .apiKey("test-api-key")
                     .build();
 
@@ -416,6 +407,7 @@ class AnthropicProviderTest {
         @DisplayName("should use default model when not specified")
         void build_withoutModel_shouldUseDefault() {
             LLMProvider provider = LLMProviderFactory.anthropic()
+                    .modelName("test-model")
                     .apiKey("test-api-key")
                     .build();
 
@@ -427,11 +419,13 @@ class AnthropicProviderTest {
         void build_withValidTemperature_shouldSucceed() {
             assertDoesNotThrow(() -> {
                 LLMProviderFactory.anthropic()
+                        .modelName("test-model")
                         .apiKey("test-key")
                         .temperature(0.0)
                         .build();
 
                 LLMProviderFactory.anthropic()
+                        .modelName("test-model")
                         .apiKey("test-key")
                         .temperature(1.0)
                         .build();
@@ -448,6 +442,7 @@ class AnthropicProviderTest {
         @BeforeEach
         void setup() {
             provider = LLMProviderFactory.anthropic()
+                    .modelName("test-model")
                     .apiKey("dummy-key")
                     .build();
         }
@@ -459,9 +454,9 @@ class AnthropicProviderTest {
         }
 
         @Test
-        @DisplayName("lists only the default model: the adapter keeps no catalogue")
-        void getAvailableModels_shouldListOnlyTheDefault() throws Exception {
-            assertEquals(List.of("claude-sonnet-4-6"), provider.getAvailableModels().get());
+        @DisplayName("lists only the model it was built with: the adapter keeps no catalogue")
+        void getAvailableModels_shouldListOnlyTheConfiguredModel() throws Exception {
+            assertEquals(List.of("test-model"), provider.getAvailableModels().get());
         }
     }
 
@@ -514,6 +509,7 @@ class AnthropicProviderTest {
         @DisplayName("should require at least one message")
         void chat_withEmptyRequest_shouldThrowException() {
             LLMProvider provider = LLMProviderFactory.anthropic()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .build();
 
@@ -526,7 +522,7 @@ class AnthropicProviderTest {
         @DisplayName("should validate null API key")
         void build_withNullApiKey_shouldThrow() {
             assertThrows(IllegalArgumentException.class, () -> {
-                AnthropicProvider.builder().apiKey(null).build();
+                AnthropicProvider.builder().modelName("test-model").apiKey(null).build();
             });
         }
     }
@@ -540,6 +536,7 @@ class AnthropicProviderTest {
         @BeforeEach
         void setup() {
             provider = LLMProviderFactory.anthropic()
+                    .modelName("test-model")
                     .apiKey("dummy-key")
                     .build();
         }
@@ -622,46 +619,6 @@ class AnthropicProviderTest {
 
             assertDoesNotThrow(() -> streamFuture.get());
             assertFalse(fullResponse.toString().isEmpty());
-        }
-    }
-
-    @Nested
-    @DisplayName("Token Limit Registration")
-    class TokenLimitRegistrationTests {
-
-        @BeforeEach
-        void triggerClassLoad() {
-            AnthropicProvider.builder().apiKey("dummy-key").build();
-        }
-
-        @Test
-        @DisplayName("every listed model must be registered in ModelTokenLimits")
-        void listedModels_shouldBeRegistered() throws Exception {
-            List<String> models = AnthropicProvider.builder().apiKey("dummy-key").build().getAvailableModels().get(5, TimeUnit.SECONDS);
-            assertFalse(models.isEmpty());
-            models.forEach(id ->
-                assertTrue(ModelTokenLimits.hasModel(id), id + " missing from ModelTokenLimits"));
-        }
-
-        @Test
-        @DisplayName("getDefaultModel() must be a listed model")
-        void defaultModel_shouldBeListed() throws Exception {
-            AnthropicProvider provider = AnthropicProvider.builder().apiKey("dummy-key").build();
-            assertTrue(provider.getAvailableModels().get(5, TimeUnit.SECONDS)
-                    .contains(provider.getDefaultModel()),
-                "Default model '" + provider.getDefaultModel() + "' is not listed");
-        }
-
-        @Test
-        @DisplayName("known context windows are registered with their size")
-        void knownContextWindows_shouldHaveTheirSize() {
-            assertEquals(200_000, ModelTokenLimits.getLimit("claude-sonnet-4-6"));
-        }
-
-        @Test
-        @DisplayName("no other model is registered by the adapter")
-        void otherModels_shouldNotBeRegistered() {
-            assertFalse(ModelTokenLimits.isKnown("claude-opus-4-6"));
         }
     }
 

@@ -44,7 +44,7 @@ import java.util.Map;
  *   llm:
  *     provider: openai
  *     api-key: ${OPENAI_API_KEY}
- *     model: gpt-4o-mini
+ *     model: ${OPENAI_MODEL}
  * }</pre>
  *
  * @param runtime   runtime identity configuration (name, environment)
@@ -266,7 +266,7 @@ public record AgenorProperties(
      *                 {@code anthropic}, {@code ollama}); default {@code none}
      * @param apiKey   API key for cloud providers (required for {@code openai} and
      *                 {@code anthropic}); use {@code ${ENV_VAR}} for injection
-     * @param model    model name override; falls back to provider default if null
+     * @param model    model name; required unless {@code provider} is {@code none}
      * @param baseUrl  base URL override. For {@code ollama}, a self-hosted server; default
      *                 {@code http://localhost:11434} if unset. For {@code openai}, an
      *                 OpenAI-compatible endpoint under a different provider — Groq's, for

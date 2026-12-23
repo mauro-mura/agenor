@@ -477,8 +477,6 @@ cannot check against something is a formality.
 - [ ] **The site builds** — `bash tools/docs-check.sh` exits 0: `mkdocs build --strict`, which
       `deploy-docs.yml` otherwise runs for the first time after the tag is pushed. It installs
       mkdocs into a cached virtualenv when it is absent, so there is nothing to set up first.
-- [ ] **Documented defaults** — `bash tools/docs-defaults-check.sh` exits 0: every docs line that
-      says "default" and names a model names one that `getDefaultModel()` or the starter returns.
 - [ ] **Documented versions** — `bash tools/docs-versions-check.sh` exits 0: every snippet that
       declares Lettuce, OpenTelemetry or a Flyway module names the version the POMs build against.
 - [ ] **CHANGELOG** — `## [x.y.z] - <date>` opened under an empty `## [Unreleased]`, breaking

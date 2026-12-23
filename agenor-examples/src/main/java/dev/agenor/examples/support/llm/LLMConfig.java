@@ -19,12 +19,8 @@ import java.util.function.Function;
 public class LLMConfig {
 
     private static final String GROQ_BASE_URL = "https://api.groq.com/openai/v1";
-    private static final String DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
-    // Groq retires models: llama-3.3-70b-versatile answered 404 model_not_found on 2026-10-06.
-    // This one ran AIAssistantExample, tool calls included, the same day. Override with GROQ_MODEL.
-    private static final String DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
-    // claude-3-haiku-20240307 answered 404 not_found_error on 2026-10-07.
-    private static final String DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-5-20251001";
+    // Only the local backend has a default: a model already pulled keeps answering, a hosted one is
+    // retired by its vendor.
     private static final String DEFAULT_OLLAMA_MODEL = "llama3.2";
     private static final String DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
 
@@ -107,7 +103,7 @@ public class LLMConfig {
         return providerType != ProviderType.NONE;
     }
 
-    /** Resolved model name — the explicit override if set, else the per-provider default. */
+    /** Resolved model name — the explicit override if set, else Ollama's default. */
     public String getModelName() {
         return resolveModelName();
     }
@@ -121,13 +117,7 @@ public class LLMConfig {
         if (modelName != null) {
             return modelName;
         }
-        return switch (providerType) {
-            case OPENAI -> DEFAULT_OPENAI_MODEL;
-            case GROQ -> DEFAULT_GROQ_MODEL;
-            case ANTHROPIC -> DEFAULT_ANTHROPIC_MODEL;
-            case OLLAMA -> DEFAULT_OLLAMA_MODEL;
-            case NONE -> null;
-        };
+        return providerType == ProviderType.OLLAMA ? DEFAULT_OLLAMA_MODEL : null;
     }
 
     private String resolveBaseUrl() {
@@ -147,17 +137,14 @@ public class LLMConfig {
         }
 
         LLMConfig config = switch (backend.trim().toLowerCase()) {
-            case "openai" -> requireKey("OPENAI_API_KEY", key -> LLMConfig.openai(key)
-                    .modelName(System.getenv().getOrDefault("OPENAI_MODEL", DEFAULT_OPENAI_MODEL))
-                    .build());
+            case "openai" -> requireEnv("OPENAI_API_KEY", key ->
+                    requireEnv("OPENAI_MODEL", model -> LLMConfig.openai(key).modelName(model).build()));
 
-            case "groq" -> requireKey("GROQ_API_KEY", key -> LLMConfig.groq(key)
-                    .modelName(System.getenv().getOrDefault("GROQ_MODEL", DEFAULT_GROQ_MODEL))
-                    .build());
+            case "groq" -> requireEnv("GROQ_API_KEY", key ->
+                    requireEnv("GROQ_MODEL", model -> LLMConfig.groq(key).modelName(model).build()));
 
-            case "anthropic" -> requireKey("ANTHROPIC_API_KEY", key -> LLMConfig.anthropic(key)
-                    .modelName(System.getenv().getOrDefault("ANTHROPIC_MODEL", DEFAULT_ANTHROPIC_MODEL))
-                    .build());
+            case "anthropic" -> requireEnv("ANTHROPIC_API_KEY", key ->
+                    requireEnv("ANTHROPIC_MODEL", model -> LLMConfig.anthropic(key).modelName(model).build()));
 
             case "ollama" -> LLMConfig
                     .ollama(System.getenv().getOrDefault("OLLAMA_BASE_URL", DEFAULT_OLLAMA_BASE_URL))
@@ -180,8 +167,8 @@ public class LLMConfig {
         return config;
     }
 
-    /** Falls back to {@link #none()} (with a warning) if the required key is missing. */
-    private static LLMConfig requireKey(String envVar, Function<String, LLMConfig> factory) {
+    /** Falls back to {@link #none()} (with a warning) if the required variable is missing. */
+    private static LLMConfig requireEnv(String envVar, Function<String, LLMConfig> factory) {
         String value = System.getenv(envVar);
         if (value == null || value.isBlank()) {
             System.err.println("[LLMConfig] LLM_BACKEND requires " + envVar
@@ -251,6 +238,10 @@ public class LLMConfig {
         }
 
         public LLMConfig build() {
+            boolean hosted = providerType != ProviderType.OLLAMA && providerType != ProviderType.NONE;
+            if (hosted && (modelName == null || modelName.isBlank())) {
+                throw new IllegalStateException("modelName is required for " + providerType);
+            }
             return new LLMConfig(this);
         }
     }

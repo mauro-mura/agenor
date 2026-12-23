@@ -29,7 +29,7 @@ class AnthropicProviderContractTest extends LLMProviderContractTest {
 
     @BeforeEach
     void setUp() {
-        provider = AnthropicProvider.builder().apiKey("test-key").build();
+        provider = AnthropicProvider.builder().modelName("test-model").apiKey("test-key").build();
         inject(provider, "chatModel", chatModel);
         inject(provider, "streamingModel", streamingModel);
     }
@@ -41,7 +41,7 @@ class AnthropicProviderContractTest extends LLMProviderContractTest {
 
     @Override
     protected String builtWithModel() {
-        return "claude-sonnet-4-6";
+        return "test-model";
     }
 
     @Override

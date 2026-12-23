@@ -285,6 +285,7 @@ class OpenAIProviderEdgeCaseTest {
         @DisplayName("should handle very short timeout")
         void provider_withVeryShortTimeout_shouldBuild() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .timeout(Duration.ofMillis(100))
                     .build();
@@ -296,6 +297,7 @@ class OpenAIProviderEdgeCaseTest {
         @DisplayName("should handle very long timeout")
         void provider_withVeryLongTimeout_shouldBuild() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .timeout(Duration.ofDays(1))
                     .build();
@@ -307,6 +309,7 @@ class OpenAIProviderEdgeCaseTest {
         @DisplayName("should handle baseUrl with trailing slash")
         void provider_withTrailingSlashUrl_shouldBuild() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .baseUrl("https://api.example.com/")
                     .build();
@@ -318,6 +321,7 @@ class OpenAIProviderEdgeCaseTest {
         @DisplayName("should handle baseUrl without trailing slash")
         void provider_withoutTrailingSlashUrl_shouldBuild() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .baseUrl("https://api.example.com")
                     .build();
@@ -329,6 +333,7 @@ class OpenAIProviderEdgeCaseTest {
         @DisplayName("should handle baseUrl with port")
         void provider_withPortInUrl_shouldBuild() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .baseUrl("https://api.example.com:8443/v1")
                     .build();
@@ -340,6 +345,7 @@ class OpenAIProviderEdgeCaseTest {
         @DisplayName("should handle http protocol in baseUrl")
         void provider_withHttpProtocol_shouldBuild() {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .baseUrl("http://localhost:8080/v1")
                     .build();
@@ -567,6 +573,7 @@ class OpenAIProviderEdgeCaseTest {
         @DisplayName("should return consistent model list")
         void getAvailableModels_calledMultipleTimes_shouldReturnSame() throws Exception {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .build();
 
@@ -578,9 +585,10 @@ class OpenAIProviderEdgeCaseTest {
         }
 
         @Test
-        @DisplayName("should list only the default model")
-        void getAvailableModels_shouldListOnlyTheDefault() throws Exception {
+        @DisplayName("should list only the model it was built with")
+        void getAvailableModels_shouldListOnlyTheConfiguredModel() throws Exception {
             OpenAIProvider provider = OpenAIProvider.builder()
+                    .modelName("test-model")
                     .apiKey("test-key")
                     .build();
 

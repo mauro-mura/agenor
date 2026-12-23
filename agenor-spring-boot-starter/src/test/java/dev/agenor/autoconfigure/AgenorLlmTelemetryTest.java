@@ -117,7 +117,7 @@ class AgenorLlmTelemetryTest {
     @ValueSource(strings = {"openai", "anthropic", "ollama"})
     void eachStarterProviderIsWrappedWhenTelemetryIsOn(String provider) {
         runner().withPropertyValues("agenor.llm.provider=" + provider,
-                        "agenor.llm.api-key=test-key")
+                        "agenor.llm.api-key=test-key", "agenor.llm.model=test-model")
                 .run(ctx -> assertThat(ctx.getBean(LLMProvider.class))
                         .isInstanceOf(InstrumentedLLMProvider.class));
     }
@@ -127,7 +127,7 @@ class AgenorLlmTelemetryTest {
     void theProviderIsNotWrappedWhenTelemetryIsOff() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(AgenorAutoConfiguration.class))
-                .withPropertyValues("agenor.llm.provider=ollama")
+                .withPropertyValues("agenor.llm.provider=ollama", "agenor.llm.model=test-model")
                 .run(ctx -> {
                     assertThat(ctx.getBean(AgenorTelemetry.class)).isSameAs(AgenorTelemetry.noop());
                     assertThat(ctx.getBean(LLMProvider.class))
