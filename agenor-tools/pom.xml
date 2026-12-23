@@ -16,7 +16,7 @@
     <description>CLI tools and utilities</description>
 
     <properties>
-        <jetty.version>11.0.26</jetty.version>
+        <jetty.version>12.1.16</jetty.version>
         <picocli.version>4.7.7</picocli.version>
     </properties>
 
@@ -48,14 +48,26 @@
             <version>${jetty.version}</version>
         </dependency>
         <dependency>
-            <groupId>org.eclipse.jetty</groupId>
-            <artifactId>jetty-servlet</artifactId>
+            <groupId>org.eclipse.jetty.ee10</groupId>
+            <artifactId>jetty-ee10-servlet</artifactId>
             <version>${jetty.version}</version>
         </dependency>
         <dependency>
-            <groupId>org.eclipse.jetty.websocket</groupId>
-            <artifactId>websocket-jetty-server</artifactId>
+            <groupId>org.eclipse.jetty.ee10.websocket</groupId>
+            <artifactId>jetty-ee10-websocket-jetty-server</artifactId>
             <version>${jetty.version}</version>
+            <!--
+              It scans a WAR's annotations, which an embedded console has none of, and it brings
+              a CDI and an annotation API older than the ones the A2A SDK asks for. Excluded
+              rather than managed: a managed version stays in this POM, and the conflict would
+              reach whoever depends on agenor-tools.
+            -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.eclipse.jetty.ee10</groupId>
+                    <artifactId>jetty-ee10-annotations</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- JSON Processing (Jackson - reuse from parent) -->

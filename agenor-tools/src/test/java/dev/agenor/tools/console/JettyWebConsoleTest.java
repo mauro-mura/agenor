@@ -10,6 +10,7 @@ import java.net.http.WebSocket;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -225,6 +226,38 @@ class JettyWebConsoleTest {
 
         JsonNode msg = objectMapper.readTree(messages.get(0));
         assertThat(msg.get("type").asText()).isEqualTo("connection.established");
+
+        ws.sendClose(WebSocket.NORMAL_CLOSURE, "done");
+    }
+
+    @Test
+    @Order(13)
+    void shouldPushEventsToAConnectedClient() throws Exception {
+        CountDownLatch welcomed = new CountDownLatch(1);
+        CompletableFuture<String> event = new CompletableFuture<>();
+
+        WebSocket ws = HttpClient.newHttpClient()
+                .newWebSocketBuilder()
+                .buildAsync(URI.create("ws://localhost:" + TEST_PORT + "/ws"),
+                        new WebSocket.Listener() {
+                            @Override
+                            public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+                                if (welcomed.getCount() > 0) {
+                                    welcomed.countDown();
+                                } else {
+                                    event.complete(data.toString());
+                                }
+                                return WebSocket.Listener.super.onText(webSocket, data, last);
+                            }
+                        })
+                .get(5, TimeUnit.SECONDS);
+        assertThat(welcomed.await(5, TimeUnit.SECONDS)).isTrue();
+
+        console.getWebSocketHandler().onAgentStarted("agent-1", "Test Agent 1");
+
+        JsonNode msg = objectMapper.readTree(event.get(5, TimeUnit.SECONDS));
+        assertThat(msg.get("type").asText()).isEqualTo("agent.started");
+        assertThat(msg.get("data").get("agentId").asText()).isEqualTo("agent-1");
 
         ws.sendClose(WebSocket.NORMAL_CLOSURE, "done");
     }

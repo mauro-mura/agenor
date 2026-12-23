@@ -65,13 +65,14 @@
 
         <!-- Dependencies Versions -->
         <!--
-          slf4j and Jackson are floors, not preferences: LangChain4j 1.20.0 requires slf4j 2.0.18
-          and Jackson 2.22.x, and the enforcer's requireUpperBoundDeps fails when a transitive
-          asks for more than the managed version. Raising these was the price of that upgrade.
+          slf4j and Jackson are floors, not preferences: LangChain4j 1.20.0 requires Jackson
+          2.22.x and Jetty 12.1.16 requires slf4j 2.0.20, and the enforcer's
+          requireUpperBoundDeps fails when a transitive asks for more than the managed version.
+          Raising these was the price of those upgrades.
           jackson-annotations tracks a shorter scheme than the rest (2.22, not 2.22.1) - that is
           Jackson's own versioning, not a typo.
         -->
-        <slf4j.version>2.0.18</slf4j.version>
+        <slf4j.version>2.0.20</slf4j.version>
         <logback.version>1.5.32</logback.version>
         <jackson.version>2.22.1</jackson.version>
         <jackson-annotations.version>2.22</jackson-annotations.version>

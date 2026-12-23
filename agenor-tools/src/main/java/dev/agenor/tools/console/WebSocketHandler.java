@@ -4,11 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.agenor.core.console.ConsoleEventListener;
+import org.eclipse.jetty.ee10.websocket.server.JettyServerUpgradeRequest;
+import org.eclipse.jetty.ee10.websocket.server.JettyServerUpgradeResponse;
+import org.eclipse.jetty.ee10.websocket.server.JettyWebSocketCreator;
+import org.eclipse.jetty.websocket.api.Callback;
 import org.eclipse.jetty.websocket.api.Session;
-import org.eclipse.jetty.websocket.api.WebSocketAdapter;
-import org.eclipse.jetty.websocket.server.JettyServerUpgradeRequest;
-import org.eclipse.jetty.websocket.server.JettyServerUpgradeResponse;
-import org.eclipse.jetty.websocket.server.JettyWebSocketCreator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,6 +32,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public class WebSocketHandler implements JettyWebSocketCreator, ConsoleEventListener {
 
     private static final Logger logger = LoggerFactory.getLogger(WebSocketHandler.class);
+
+    /** Frames a client may have waiting before further events for it are dropped. */
+    static final int MAX_OUTGOING_FRAMES = 1024;
 
     private final ObjectMapper objectMapper;
     private final Set<Session> sessions = ConcurrentHashMap.newKeySet();
@@ -98,11 +101,7 @@ public class WebSocketHandler implements JettyWebSocketCreator, ConsoleEventList
 
             sessions.forEach(session -> {
                 if (session.isOpen()) {
-                    try {
-                        session.getRemote().sendString(message);
-                    } catch (Exception e) {
-                        logger.error("Failed to send message to client", e);
-                    }
+                    send(session, message);
                 }
             });
         } catch (Exception e) {
@@ -110,16 +109,29 @@ public class WebSocketHandler implements JettyWebSocketCreator, ConsoleEventList
         }
     }
 
+    /** Queues a message without waiting for the client to read it; a failure is logged. */
+    private static void send(Session session, String message) {
+        session.sendText(message, Callback.from(
+            () -> { },
+            e -> logger.error("Failed to send message to client", e)));
+    }
+
     /**
      * Individual WebSocket connection.
+     *
+     * <p>Public because Jetty 12 looks its endpoint methods up from outside this package: with a
+     * private class every handshake fails.
      */
-    private class WebSocketConnection extends WebSocketAdapter {
+    public class WebSocketConnection extends Session.Listener.AbstractAutoDemanding {
+
+        private WebSocketConnection() {
+        }
 
         @Override
-        public void onWebSocketConnect(Session session) {
-            super.onWebSocketConnect(session);
+        public void onWebSocketOpen(Session session) {
+            super.onWebSocketOpen(session);
             sessions.add(session);
-            logger.info("WebSocket client connected: {}", session.getRemoteAddress());
+            logger.info("WebSocket client connected: {}", session.getRemoteSocketAddress());
 
             // Send welcome message
             try {
@@ -128,7 +140,7 @@ public class WebSocketHandler implements JettyWebSocketCreator, ConsoleEventList
                 welcome.put("message", "Connected to Agenor Web Console");
                 welcome.put("timestamp", Instant.now().toString());
 
-                session.getRemote().sendString(objectMapper.writeValueAsString(welcome));
+                send(session, objectMapper.writeValueAsString(welcome));
             } catch (Exception e) {
                 logger.error("Failed to send welcome message", e);
             }
@@ -160,7 +172,7 @@ public class WebSocketHandler implements JettyWebSocketCreator, ConsoleEventList
                 response.put("message", "Message received: " + message);
                 response.put("timestamp", Instant.now().toString());
 
-                getSession().getRemote().sendString(objectMapper.writeValueAsString(response));
+                send(getSession(), objectMapper.writeValueAsString(response));
             } catch (Exception e) {
                 logger.error("Failed to send response", e);
             }

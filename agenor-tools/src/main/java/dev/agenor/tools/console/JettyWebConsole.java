@@ -8,11 +8,11 @@ import dev.agenor.core.console.WebConsole;
 import dev.agenor.runtime.AgenorRuntime;
 import dev.agenor.runtime.scheduler.SimpleBehaviorScheduler;
 import dev.agenor.tools.history.MessageHistoryService;
+import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
+import org.eclipse.jetty.ee10.servlet.ServletHolder;
+import org.eclipse.jetty.ee10.websocket.server.config.JettyWebSocketServletContainerInitializer;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
-import org.eclipse.jetty.servlet.ServletContextHandler;
-import org.eclipse.jetty.servlet.ServletHolder;
-import org.eclipse.jetty.websocket.server.config.JettyWebSocketServletContainerInitializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -93,6 +93,8 @@ public class JettyWebConsole implements WebConsole {
                 JettyWebSocketServletContainerInitializer.configure(context, (servletContext, wsContainer) -> {
                     wsContainer.setMaxTextMessageSize(65536);
                     wsContainer.setIdleTimeout(Duration.ofMinutes(10));
+                    // Sends are queued; without a bound, a client that stops reading grows the heap
+                    wsContainer.setMaxOutgoingFrames(WebSocketHandler.MAX_OUTGOING_FRAMES);
                     wsContainer.addMapping("/ws", webSocketHandler);
                 });
 
