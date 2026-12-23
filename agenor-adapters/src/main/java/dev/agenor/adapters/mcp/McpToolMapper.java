@@ -29,9 +29,13 @@ final class McpToolMapper {
     /**
      * {@link McpToolResult} carries text only. Text reaches it as it is, the text of an embedded
      * resource included; anything else becomes one line that says what it was, and a WARN.
+     * Structured content is normally repeated as text, so it is read only when the rest is blank.
      */
     static McpToolResult from(String toolName, McpSchema.CallToolResult sdkResult) {
         String content = toText(toolName, sdkResult.content());
+        if (content.isBlank() && sdkResult.structuredContent() != null) {
+            content = OBJECT_MAPPER.valueToTree(sdkResult.structuredContent()).toString();
+        }
         boolean isError = Boolean.TRUE.equals(sdkResult.isError());
         return new McpToolResult(content, isError);
     }

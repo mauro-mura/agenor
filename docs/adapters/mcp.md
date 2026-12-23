@@ -137,6 +137,10 @@ and one WARN per call names the tool:
 | a link to a resource | `[resource link, not followed: report: file:///report.pdf]` |
 | a binary resource | `[binary resource left out: file:///data.bin: application/octet-stream]` |
 
+A tool can also return `structuredContent`, a JSON value that servers normally repeat as text. When
+the rest of the result is empty, the model reads that JSON; otherwise it reads the rest, and the
+structured copy is ignored.
+
 ---
  
 ## MCP Java SDK version

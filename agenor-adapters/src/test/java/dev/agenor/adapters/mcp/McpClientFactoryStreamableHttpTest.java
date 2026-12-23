@@ -18,6 +18,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -84,6 +85,17 @@ class McpClientFactoryStreamableHttpTest {
         assertThat(sessionCount).hasValue(2);
     }
 
+    /** The result as a server sends it, not one built with the SDK's own types. */
+    @Test
+    void aResultWithOnlyStructuredContentReachesTheCaller() throws Exception {
+        try (var client = McpClientFactory.fromStreamableHttp(url("/mcp"))) {
+            var result = client.callTool("echo", Map.of()).get(10, TimeUnit.SECONDS);
+
+            assertThat(result.content()).isEqualTo("{\"temperature\":21,\"unit\":\"C\"}");
+            assertThat(result.isError()).isFalse();
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"localhost:3001/mcp", "/mcp", "ftp://localhost/mcp", "http:/mcp"})
     void aUrlThatIsNotAbsoluteHttpIsRefused(String url) {
@@ -117,6 +129,9 @@ class McpClientFactoryStreamableHttpTest {
             } else if ("tools/list".equals(method)) {
                 reply(exchange, request, """
                         {"tools": [{"name": "echo", "inputSchema": {"type": "object"}}]}""");
+            } else if ("tools/call".equals(method)) {
+                reply(exchange, request, """
+                        {"content": [], "structuredContent": {"temperature": 21, "unit": "C"}}""");
             } else {
                 exchange.sendResponseHeaders(202, -1);
             }

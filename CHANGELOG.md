@@ -58,6 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An MCP tool result with only `structuredContent` reaches the model.** It arrived as an empty
+  string, with no warning. The model now reads it as JSON when the rest of the result is empty.
+
 - **An MCP tool result says when it held something that is not text.** Images, audio, links and
   embedded resources were dropped without a trace, so the model read "Here are 2 resource links" and
   no link. The text of an embedded resource now reaches the model; anything else becomes one line

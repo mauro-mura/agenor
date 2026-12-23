@@ -189,6 +189,37 @@ class McpToolMapperTest {
         assertThat(result.content()).isEqualTo("the notes");
     }
 
+    // --- structured content ---
+
+    @Test
+    void from_sdkResult_onlyStructuredContent_isDeliveredAsJson() {
+        McpToolResult result = McpToolMapper.from("a-tool", McpSchema.CallToolResult.builder()
+                .structuredContent(Map.of("temperature", 21)).isError(false).build());
+
+        assertThat(result.content()).isEqualTo("{\"temperature\":21}");
+        assertThat(result.isError()).isFalse();
+    }
+
+    @Test
+    void from_sdkResult_blankTextAndStructuredContent_isDeliveredAsJson() {
+        McpToolResult result = McpToolMapper.from("a-tool", McpSchema.CallToolResult.builder()
+                .content(List.of(new McpSchema.TextContent(" ")))
+                .structuredContent(Map.of("temperature", 21)).isError(true).build());
+
+        assertThat(result.content()).isEqualTo("{\"temperature\":21}");
+        assertThat(result.isError()).isTrue();
+    }
+
+    /** The text is normally a copy of the structured content: the model reads it once. */
+    @Test
+    void from_sdkResult_textAndStructuredContent_keepsTheText() {
+        McpToolResult result = McpToolMapper.from("a-tool", McpSchema.CallToolResult.builder()
+                .content(List.of(new McpSchema.TextContent("21 degrees")))
+                .structuredContent(Map.of("temperature", 21)).isError(false).build());
+
+        assertThat(result.content()).isEqualTo("21 degrees");
+    }
+
     private static McpSchema.CallToolResult resultOf(McpSchema.Content... contents) {
         return McpSchema.CallToolResult.builder().content(List.of(contents)).isError(false).build();
     }
