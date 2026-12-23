@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -49,8 +50,7 @@ class McpToolMapperTest {
 
     @Test
     void from_sdkTool_withInputSchema_producesJsonNode() {
-        McpSchema.JsonSchema schema = mock(McpSchema.JsonSchema.class);
-        when(schema.type()).thenReturn("object");
+        Map<String, Object> schema = Map.of("type", "object");
 
         McpSchema.Tool sdkTool = mock(McpSchema.Tool.class);
         when(sdkTool.name()).thenReturn("write_file");

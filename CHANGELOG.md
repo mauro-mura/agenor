@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`McpClientFactory.fromStreamableHttp(url)` reaches a current remote MCP server.** Streamable HTTP
+  is the remote transport of the MCP protocol since revision 2025-03-26, and Agenor offered only the
+  one it replaced. A variant takes an executor and telemetry. After a server restarts, the next call
+  fails and the one after it succeeds. See `docs/adapters/mcp.md` and ADR-013, amendment 2026-12-23.
+
 - **`ToolLoop` runs the function calls a model asks for, until it answers.** It takes the provider,
   the functions and an executor such as `McpFunctionAdapter::execute`. Past 5 rounds, a limit you can
   change, the turn fails with `RoundsExceededException`; a tool that fails becomes a result the model
@@ -28,7 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the turn. Three hand-written loops had met the need; `AIAssistantAgent` and `McpExample` now use it.
   See ADR-007, amendment 2026-12-21, and `docs/llm-integration.md`.
 
+### Deprecated
+
+- **`McpClientFactory.fromSse`, for removal in 0.46.0.** The MCP protocol and its Java SDK have both
+  deprecated the HTTP+SSE transport. Use `fromStreamableHttp` with the server's Streamable HTTP
+  endpoint. `fromSse` also ignores the path of its URL and always connects to `/sse`.
+
 ### Changed
+
+- **The MCP adapter is built on the MCP Java SDK 2.2.1.** It was on 1.0.0. An application that pins
+  SDK 1.x, or uses its types directly, has to move to 2.x too. The SDK asks for `reactor-core` 3.9.0:
+  with Lettuce on the classpath, pin it as `docs/adapters/redis.md` shows.
 
 - **The web console runs on Jetty 12.1.** Jetty 11 reached end of life in January 2025. Events now go
   to each browser without waiting for it to read them, up to 1024 frames waiting; past that, further

@@ -27,9 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code FunctionDefinition} used to reject: one such name failed the whole list, and the LLM
  * received no tool at all. Found by agenor-research.
  *
- * <p>STDIO rather than a container over SSE: the current MCP specification (2026-07-28) defines
- * only stdio and Streamable HTTP, and the HTTP+SSE transport, deprecated since 2025-03-26, is gone
- * from it. The defect does not depend on the transport anyway: it is in the conversion of the list.
+ * <p>The defect does not depend on the transport: it is in the conversion of the list.
+ * {@link McpStreamableHttpIT} covers the same server on Streamable HTTP.
  *
  * <p>Needs Docker, like the other ITs, and the npm registry reachable from a container; not Node on
  * the host. {@code docker run -i} keeps the transport STDIO: the client talks to the container's

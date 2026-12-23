@@ -58,7 +58,7 @@ no `ClassNotFoundException`, no configuration required.
 ### Dependency convergence note
 
 Lettuce 7.5.1 pulls `reactor-core:3.6.x`. If your project also depends on MCP (which requires
-`reactor-core:3.7.0`), pin the upper bound in your `dependencyManagement`:
+`reactor-core:3.9.0`), pin the upper bound in your `dependencyManagement`:
 
 ```xml
 <dependencyManagement>
@@ -66,7 +66,7 @@ Lettuce 7.5.1 pulls `reactor-core:3.6.x`. If your project also depends on MCP (w
         <dependency>
             <groupId>io.projectreactor</groupId>
             <artifactId>reactor-core</artifactId>
-            <version>3.7.0</version>
+            <version>3.9.0</version>
         </dependency>
     </dependencies>
 </dependencyManagement>

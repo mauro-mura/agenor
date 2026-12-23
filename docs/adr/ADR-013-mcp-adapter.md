@@ -2,7 +2,7 @@
 
 **Status**: Accepted  
 **Date**: 2026-03-16  
-**Last Modified**: 2026-11-17 (see Amendment below)  
+**Last Modified**: 2026-12-23 (see Amendments below)  
 **Deciders**: Project team
 
 ---
@@ -138,3 +138,26 @@ What changes here is the documentation: `docs/adapters/mcp.md` and `McpClientFac
 now say that SSE is the legacy transport and what a Streamable HTTP endpoint does to it. Whether
 to wire Streamable HTTP, and to make the adapter reusable with another transport, is a separate
 decision this amendment does not take.
+
+---
+
+## Amendment — 2026-12-23: Streamable HTTP is wired, on SDK 2.2.1
+
+**Status**: Accepted. Takes the decision the previous amendment left open (issue #10).
+
+- **The SDK moves from 1.0.0 to 2.2.1.** 2.0 deprecated its SSE transports.
+- **`McpClientFactory.fromStreamableHttp(url)`** is added, with one variant that takes an executor and
+  telemetry. A research application had to write its own `McpClient` to reach a current remote server,
+  and a reader of the public version would study that copy instead of the concept.
+- **The adapter stays closed to a transport built by the caller.** With the current transport in the
+  factory, nothing asks for it. Request headers, authentication and a configurable timeout wait for a
+  need too.
+- **`fromSse` is deprecated, for removal in 0.46.0.** It ignores the path of its URL and always
+  connects to `/sse`; that is documented rather than fixed, since the method is leaving.
+- **Protocol revision 2026-07-28 is not supported.** The SDK serves it with a separate client, in
+  `io.modelcontextprotocol.modern`, whose API may change until SDK 3.0. The client used here
+  negotiates up to 2025-11-25.
+
+Reactor stays confined to the adapters, but its version now matters to whoever also uses Lettuce:
+the SDK asks for `reactor-core` 3.9.0 and Lettuce 7.5.1 brings 3.6.x. Agenor pins 3.9.0 in its own
+build; an application has to do the same, as `docs/adapters/redis.md` says.

@@ -1,0 +1,133 @@
+package dev.agenor.adapters.mcp;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import dev.agenor.core.mcp.McpTool;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * {@link McpClientFactory#fromStreamableHttp} against a server in this JVM that answers just enough
+ * of the protocol. {@link McpStreamableHttpIT} runs it against the reference server.
+ */
+@DisplayName("McpClientFactory.fromStreamableHttp")
+@Timeout(60)
+class McpClientFactoryStreamableHttpTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private final Set<String> sessions = ConcurrentHashMap.newKeySet();
+    private final Set<String> requestedUris = ConcurrentHashMap.newKeySet();
+    private final AtomicInteger sessionCount = new AtomicInteger();
+    private ExecutorService threads;
+    private HttpServer server;
+
+    @BeforeEach
+    void start() throws IOException {
+        threads = Executors.newVirtualThreadPerTaskExecutor();
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.setExecutor(threads);
+        server.createContext("/", this::answer);
+        server.start();
+    }
+
+    @AfterEach
+    void stop() {
+        server.stop(0);
+        threads.shutdownNow();
+    }
+
+    /** The SDK's own default path is /mcp, and would replace the caller's. */
+    @Test
+    void theWholePathAndTheQueryAreUsed() throws Exception {
+        try (var client = McpClientFactory.fromStreamableHttp(url("/tools/v1/mcp?team=a%20b"))) {
+            assertThat(client.listTools().get(10, TimeUnit.SECONDS)).extracting(McpTool::name).containsExactly("echo");
+        }
+
+        assertThat(requestedUris).containsExactly("/tools/v1/mcp?team=a%20b");
+    }
+
+    /** A server that restarts forgets its sessions: one call fails, the next opens a new session. */
+    @Test
+    void afterTheServerLosesTheSessionOneCallFailsAndTheNextSucceeds() throws Exception {
+        try (var client = McpClientFactory.fromStreamableHttp(url("/mcp"))) {
+            client.listTools().get(10, TimeUnit.SECONDS);
+            sessions.clear();
+
+            assertThatThrownBy(() -> client.listTools().get(10, TimeUnit.SECONDS))
+                    .hasMessageContaining("session");
+            assertThat(client.listTools().get(10, TimeUnit.SECONDS)).hasSize(1);
+        }
+
+        assertThat(sessionCount).hasValue(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"localhost:3001/mcp", "/mcp", "ftp://localhost/mcp", "http:/mcp"})
+    void aUrlThatIsNotAbsoluteHttpIsRefused(String url) {
+        assertThatThrownBy(() -> McpClientFactory.fromStreamableHttp(url))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(url);
+    }
+
+    private String url(String pathAndQuery) {
+        return "http://localhost:" + server.getAddress().getPort() + pathAndQuery;
+    }
+
+    private void answer(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            requestedUris.add(exchange.getRequestURI().toString());
+            if (!"POST".equals(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(405, -1);
+                return;
+            }
+            JsonNode request = JSON.readTree(exchange.getRequestBody());
+            String method = request.path("method").asText();
+            if ("initialize".equals(method)) {
+                String session = "session-" + sessionCount.incrementAndGet();
+                sessions.add(session);
+                exchange.getResponseHeaders().add("Mcp-Session-Id", session);
+                reply(exchange, request, """
+                        {"protocolVersion": "2025-11-25", "capabilities": {"tools": {}},
+                         "serverInfo": {"name": "test", "version": "1"}}""");
+            } else if (!sessions.contains(exchange.getRequestHeaders().getFirst("Mcp-Session-Id"))) {
+                exchange.sendResponseHeaders(404, -1);
+            } else if ("tools/list".equals(method)) {
+                reply(exchange, request, """
+                        {"tools": [{"name": "echo", "inputSchema": {"type": "object"}}]}""");
+            } else {
+                exchange.sendResponseHeaders(202, -1);
+            }
+        }
+    }
+
+    private static void reply(HttpExchange exchange, JsonNode request, String result) throws IOException {
+        byte[] body = "{\"jsonrpc\": \"2.0\", \"id\": %s, \"result\": %s}"
+                .formatted(request.get("id"), result).getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().put("Content-Type", List.of("application/json"));
+        exchange.sendResponseHeaders(200, body.length);
+        exchange.getResponseBody().write(body);
+    }
+}

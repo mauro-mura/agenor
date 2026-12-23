@@ -90,7 +90,7 @@ The table below lists every span emitted by Agenor components. Spans marked
 | `guardrail.evaluate` | `GuardrailChain` | `guardrail.name`, `guardrail.direction` (`input`\|`output`), `guardrail.decision` (`passed`\|`blocked`) |
 | `hitl.approval` | `HumanCheckpointBehavior` | `hitl.request_id`, `hitl.action`, `hitl.decision`, `hitl.wait_ms` |
 | `behavior.execute` | `SimpleBehaviorScheduler` | `behavior.id`, `behavior.type`, `agent.id`, `behavior.duration_ms` |
-| `mcp.tool.call` | `AgenorMcpClientAdapter` | `mcp.tool.name`, `mcp.transport` (`sse`\|`stdio`) |
+| `mcp.tool.call` | `AgenorMcpClientAdapter` | `mcp.tool.name`, `mcp.transport` (`streamable-http`\|`stdio`\|`sse`) |
 | `message.send` | `InMemoryMessageDispatcher` | `message.topic` or `message.recipient`, `message.id`, `agent.sender` |
 | `agent.receive` | `DefaultAgentMailbox` | `agent.id`, `message.id`, `message.topic`, `agent.sender`, `message.receiver`, `message.correlation_id`, `conversation.id`, `mailbox.lane` (`dialogue`\|`push`) |
 | `directory.resolve` | `InMemoryAgentDirectory`, `JdbcAgentResolver` (**JDBC adapter**) | `agent.id`, `endpoint.type` (`not-found` if missing) |

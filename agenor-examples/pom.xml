@@ -27,13 +27,13 @@
         <dependencies>
             <!--
               Force reactor-core to the upper bound required by mcp-core.
-              Lettuce 7.5.1 pulls 3.6.6; mcp-core 1.0.0 (via agenor-adapters) pulls 3.7.0.
-              3.7.0 is binary-compatible with 3.6.x for the Lettuce usage surface.
+              Lettuce 7.5.1 pulls 3.6.6; mcp-core 2.2.1 (via agenor-adapters) pulls 3.9.0.
+              The Redis integration tests run on 3.9.0, here and in agenor-adapters.
             -->
             <dependency>
                 <groupId>io.projectreactor</groupId>
                 <artifactId>reactor-core</artifactId>
-                <version>3.7.0</version>
+                <version>3.9.0</version>
             </dependency>
 
             <!--

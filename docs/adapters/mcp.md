@@ -22,16 +22,26 @@ round-trip without writing provider-specific code.
  
 | Transport | Factory method | Notes |
 |-----------|----------------|-------|
-| **SSE** | `McpClientFactory.fromSse(url)` | Remote servers on the legacy HTTP+SSE transport |
+| **Streamable HTTP** | `McpClientFactory.fromStreamableHttp(url)` | Remote servers |
 | **STDIO** | `McpClientFactory.fromStdio(command, args...)` | Local subprocess (e.g. Docker) |
-| Streamable HTTP | — | Not supported |
+| HTTP+SSE | `McpClientFactory.fromSse(url)` | Legacy remote transport; deprecated, for removal in 0.46.0 |
 
-**A current remote MCP server is not reachable from Agenor.** HTTP+SSE, the only remote transport
-`McpClientFactory` offers, was deprecated by the MCP protocol revision 2025-03-26, which replaced
-it with Streamable HTTP; servers written since serve Streamable HTTP, and some serve SSE only to
-older clients. Pointed at a Streamable HTTP endpoint, `fromSse` waits about 20 seconds and fails
-with `Client failed to initialize by explicit API call`, caused by a `TimeoutException`: the
-message does not name the transport. STDIO is unaffected.
+`fromStreamableHttp` takes the full URL of the endpoint, path and query included. The client speaks
+the MCP protocol up to revision 2025-11-25; revision 2026-07-28 needs a different client, whose API
+the SDK does not yet call stable.
+
+What to expect when a remote server fails:
+
+- **It is not there, or the path is wrong**: connecting fails at once, with `ConnectException` or
+  the HTTP status in the cause.
+- **It dies during a call**: that call waits for the whole request timeout, 30 seconds.
+- **It restarts**: the next call fails, because the server no longer knows the session, and the one
+  after it opens a new session and succeeds. Retry once.
+- **A response is larger than 16 MiB**: the SDK refuses it.
+
+HTTP+SSE was deprecated by the MCP protocol revision 2025-03-26. `fromSse` ignores the path of its
+URL and always connects to `/sse`. Pointed at a Streamable HTTP server, it waits about 20 seconds
+and fails with `Client failed to initialize by explicit API call`, without naming the transport.
  
 ---
  
@@ -39,7 +49,7 @@ message does not name the transport. STDIO is unaffected.
  
 ```java
 // 1 — connect (performs MCP handshake synchronously)
-var mcpClient = McpClientFactory.fromSse("http://localhost:3000/sse");
+var mcpClient = McpClientFactory.fromStreamableHttp("http://localhost:3001/mcp");
  
 // 2 — cache layer (default TTL: 60s)
 var registry = new McpToolRegistry(mcpClient);
@@ -91,7 +101,7 @@ var mcpClient = McpClientFactory.fromStdio(
 | `McpToolResult` | `agenor-core` | Record: `content`, `isError` |
 | `McpClient` | `agenor-core` | Interface: `listTools()`, `callTool()`, `close()` |
 | `AgenorMcpClientAdapter` | `agenor-adapters` | Wraps `McpSyncClient` via `supplyAsync()` |
-| `McpClientFactory` | `agenor-adapters` | Creates adapters for SSE and STDIO transports |
+| `McpClientFactory` | `agenor-adapters` | Connects over Streamable HTTP or STDIO and creates the adapter |
 | `McpToolRegistry` | `agenor-adapters` | Thread-safe cache (TTL 60s, `invalidate()`) |
 | `McpFunctionAdapter` | `agenor-adapters` | `McpTool` → `FunctionDefinition`; `FunctionCall` → `LLMMessage` |
  
@@ -131,11 +141,12 @@ and one WARN per call names the tool:
  
 ## MCP Java SDK version
 
-Agenor is compiled against the MCP Java SDK 1.0.0 (`io.modelcontextprotocol.sdk:mcp`). An
-application that brings in 2.x for its own reasons builds and starts, but the first tool listing
-fails at runtime with `NoSuchMethodError: McpSchema$Tool.inputSchema()`, since 2.x changed that
-method's return type. A `callTool` still works, so the failure can look partial. Keep the SDK at
-the 1.x line Agenor names until Agenor moves.
+Agenor is compiled against the MCP Java SDK 2.2.1 (`io.modelcontextprotocol.sdk:mcp`) and needs the
+2.x line. An application that pins 1.x for its own reasons has to move with it: 2.0 changed the
+return type of `McpSchema.Tool.inputSchema()`, which Agenor calls to list the tools. The SDK's
+[migration guide](https://github.com/modelcontextprotocol/java-sdk/blob/v2.2.1/MIGRATION-2.0.md)
+covers code that uses the SDK directly. With Lettuce on the classpath too, see the
+[note on `reactor-core`](redis.md#dependency-convergence-note).
 
 ---
  
@@ -144,7 +155,7 @@ the 1.x line Agenor names until Agenor moves.
 ```java
 // Custom executor
 ExecutorService executor = Executors.newFixedThreadPool(4);
-var client = McpClientFactory.fromSse("http://localhost:3000/sse", executor);
+var client = McpClientFactory.fromStreamableHttp("http://localhost:3001/mcp", executor, AgenorTelemetry.noop());
  
 // Custom TTL
 var registry = new McpToolRegistry(client, Duration.ofSeconds(30));

@@ -20,6 +20,7 @@ class McpClientFactoryTest {
         assertInstanceOf(UnsupportedOperationException.class, ex.getCause());
     }
 
+    @SuppressWarnings("removal")
     @Test
     void fromSse_withUnreachableUrl_throwsDuringInitialize() {
         // initialize() handshake fails against a non-existing server

@@ -22,7 +22,6 @@ final class McpToolMapper {
     private McpToolMapper() {}
 
     static McpTool from(McpSchema.Tool sdkTool) {
-        // inputSchema() returns McpSchema.JsonSchema in SDK 1.0.0; normalize to JsonNode
         JsonNode schema = toJsonNode(sdkTool.inputSchema());
         return new McpTool(sdkTool.name(), sdkTool.description(), schema);
     }

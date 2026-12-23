@@ -198,6 +198,8 @@ graph TD
   starter's real wiring; **ADR-013** records that the condition for Streamable HTTP has been met,
   leaving the decision to wire it open; **ADR-007** and **ADR-017** carry scoped notes for
   `MessageService` and a `Models` snippet that no longer compiles
+- **ADR-013** was amended again on 2026-12-23: Streamable HTTP is wired, on MCP Java SDK 2.2.1, and
+  `fromSse` is deprecated for removal in 0.46.0
 - **ADR-015** (HITL) builds on ADR-001, ADR-005, ADR-006, ADR-014
 - **ADR-016** (Spring Boot Starter) builds on ADR-003, ADR-004, ADR-007
 - **ADR-017** (LLMRequest optional model) refines ADR-007 (LLMProvider as Core Interface)

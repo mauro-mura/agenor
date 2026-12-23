@@ -24,7 +24,7 @@ dev.agenor.adapters
 │   ├── A2AAdapterConfig.java        # Configuration + AgentCard builder
 │   └── DialogueA2AConverter.java   # DialogueMessage ↔ A2A Task/Message
 ├── mcp/
-│   ├── McpClientFactory.java        # Recommended entry point (SSE + STDIO transports)
+│   ├── McpClientFactory.java        # Recommended entry point (Streamable HTTP + STDIO transports)
 │   ├── AgenorMcpClientAdapter.java  # McpClient implementation wrapping the MCP SDK
 │   ├── McpToolRegistry.java         # Tool discovery and caching with TTL support
 │   └── McpFunctionAdapter.java      # Maps MCP tools to Agenor function-calling framework
