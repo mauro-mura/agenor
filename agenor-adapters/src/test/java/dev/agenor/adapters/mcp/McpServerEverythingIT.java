@@ -96,6 +96,17 @@ class McpServerEverythingIT {
         assertThat(result.content()).startsWith("Here are 1 resource links");
     }
 
+    /** An image and a link used to disappear, leaving the text that announced them. */
+    @Test
+    void contentThatIsNotTextIsDescribed() throws Exception {
+        LLMMessage image = adapter.execute(FunctionCall.of("get-tiny-image", "{}")).get(30, TimeUnit.SECONDS);
+        LLMMessage links = adapter.execute(FunctionCall.of("get-resource-links", "{\"count\": 2}"))
+                .get(30, TimeUnit.SECONDS);
+
+        assertThat(image.content()).contains("[image left out: image/png]");
+        assertThat(links.content().lines().filter(l -> l.startsWith("[resource link, not followed: "))).hasSize(2);
+    }
+
     /**
      * Malformed arguments used to become {}, and the tool ran with its default count of 3 (D3.4).
      * Now the tool is not called, and the model reads why.

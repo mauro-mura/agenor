@@ -59,7 +59,7 @@ public class AgenorMcpClientAdapter implements McpClient {
                     .startSpan();
             try {
                 var request = new McpSchema.CallToolRequest(name, args);
-                McpToolResult result = McpToolMapper.from(sdkClient.callTool(request));
+                McpToolResult result = McpToolMapper.from(name, sdkClient.callTool(request));
                 span.setStatus(SpanStatus.OK);
                 return result;
             } catch (Exception e) {

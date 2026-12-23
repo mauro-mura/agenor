@@ -113,6 +113,21 @@ blank or `{}` arguments mean no arguments. The message reads like any other resu
 has no error flag yet, the same limit that applies to a tool result the server marks `isError`.
 
 ---
+
+## What a tool result carries
+
+`McpToolResult` carries text, and so does the message the model reads. The text of an embedded
+resource counts as text. Anything else is replaced, in its place, by one line that says what it was,
+and one WARN per call names the tool:
+
+| The tool returns | The model reads |
+|------------------|-----------------|
+| an image | `[image left out: image/png]` |
+| audio | `[audio left out: audio/wav]` |
+| a link to a resource | `[resource link, not followed: report: file:///report.pdf]` |
+| a binary resource | `[binary resource left out: file:///data.bin: application/octet-stream]` |
+
+---
  
 ## MCP Java SDK version
 

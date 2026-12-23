@@ -43,6 +43,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An MCP tool result says when it held something that is not text.** Images, audio, links and
+  embedded resources were dropped without a trace, so the model read "Here are 2 resource links" and
+  no link. The text of an embedded resource now reaches the model; anything else becomes one line
+  with its type and its name, URI or media type, and a WARN names the tool. The content itself is
+  still not carried. See `docs/adapters/mcp.md`.
+
 - **`AIAssistantAgent` drops whole turns from its history.** It removed messages one at a time, so
   past 20 it could keep a function's result without its call, which OpenAI and Anthropic refuse. A
   turn that fails now leaves nothing in the history. This is a change to an example.
