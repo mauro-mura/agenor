@@ -36,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   own Jetty 11 has to move too: the servlet classes are now in `org.eclipse.jetty.ee10`. `slf4j` goes
   to 2.0.20, which Jetty asks for.
 
+- **The Spring Boot starter is built on Spring Boot 4.2.1.** Free support for 4.0 ends on
+  2026-12-31. Your application keeps the Boot version it declares. Under
+  `spring-boot-starter-parent` 4.2 you still set Jackson back to 2.22, and no longer Lettuce; with
+  JDBC persistence, Boot now manages Flyway 12.
+
 ### Fixed
 
 - **`AIAssistantAgent` drops whole turns from its history.** It removed messages one at a time, so

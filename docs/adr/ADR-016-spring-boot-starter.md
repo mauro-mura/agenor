@@ -259,3 +259,20 @@ infrastructure beans and stops it before them. The runtime bean also takes a tel
 
 Whether to offer anything to Spring Boot 3.x applications is not decided here. It would be a
 second artifact, and nothing built on Agenor has asked for one.
+
+---
+
+## Amendment — 2026-12-23: the target is Spring Boot 4.2.x
+
+**Status**: Accepted. Replaces the version in the 2026-04-15 update; the rest of the decision is
+unchanged.
+
+The starter is built against Spring Boot 4.2.1. Free support for 4.0 ends on 2026-12-31, and a
+learning lab does not teach on an unsupported line. The starter declares its Spring Boot
+dependencies as optional, so an application keeps its own version: the jar built on 4.2.1 passed
+the starter's unit and integration tests with 4.0.8 and 4.1.4 on the classpath. That was checked
+once and is not a supported range.
+
+The guide lists the versions a `spring-boot-starter-parent` application has to set back
+([`spring-boot-starter.md`](../spring-boot-starter.md) § Versions Spring Boot replaces).
+

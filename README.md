@@ -240,7 +240,7 @@ fit together.
 | `agenor-runtime-scanning` | Classpath scanning for `scanPackage(...)`, kept apart so `agenor-runtime` stays GraalVM native-image friendly |
 | `agenor-adapters` | LLM providers (OpenAI, Anthropic, Ollama), the Redis transport, MCP and A2A |
 | `agenor-adapters-persistence` | JDBC-backed agent directory and human-in-the-loop approvals |
-| `agenor-spring-boot-starter` | Spring Boot 4.0.x auto-configuration, with an Actuator health indicator ([guide](docs/spring-boot-starter.md)) |
+| `agenor-spring-boot-starter` | Spring Boot 4.2.x auto-configuration, with an Actuator health indicator ([guide](docs/spring-boot-starter.md)) |
 | `agenor-tools` | Web console and CLI |
 | `agenor-examples` | The learning path; not published |
 

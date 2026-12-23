@@ -25,7 +25,7 @@ agenor/
 ├── agenor-runtime-scanning/             # Classpath scanning / agent discovery, split from agenor-runtime (see ADR-027)
 ├── agenor-adapters/                     # LLM + A2A + MCP + OTel* + Redis*
 ├── agenor-adapters-persistence/         # JDBC directory + JDBC HITL (see ADR-022)
-├── agenor-spring-boot-starter/          # Spring Boot 4.0.x auto-configuration
+├── agenor-spring-boot-starter/          # Spring Boot auto-configuration
 ├── agenor-examples/                     # Runnable examples (learning path)
 └── agenor-tools/                        # Web console + CLI
 

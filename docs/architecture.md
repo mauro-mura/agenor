@@ -41,7 +41,7 @@ Design goals:
 - agenor-runtime-scanning (ADR-027): Classpath scanning and DI-based agent discovery, isolated for GraalVM native-image friendliness. Depends on agenor-runtime.
 - agenor-adapters: LLM providers and A2A adapter.
 - agenor-adapters-persistence (ADR-022): JDBC-backed agent directory and persistent HITL approval queue.
-- agenor-spring-boot-starter: Spring Boot 4.0.x auto-configuration for Agenor.
+- agenor-spring-boot-starter: Spring Boot 4.2.x auto-configuration for Agenor.
 - agenor-examples: Demonstrates usage patterns and best practices.
 - agenor-tools: Web console (Jetty) and CLI (PicoCLI) utilities.
 

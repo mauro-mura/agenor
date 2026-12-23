@@ -55,7 +55,7 @@ not published:
 - `agenor-runtime-scanning` - Classpath scanning and DI-based agent discovery
 - `agenor-adapters` - LLM providers, MCP, A2A, Redis messaging
 - `agenor-adapters-persistence` - JDBC-backed directory and HITL persistence
-- `agenor-spring-boot-starter` - Spring Boot 4.0.x auto-configuration
+- `agenor-spring-boot-starter` - Spring Boot 4.2.x auto-configuration
 - `agenor-tools` - CLI
 
 The last four runtime modules were split out of `agenor-runtime` by ADR-027: a consumer with

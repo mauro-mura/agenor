@@ -56,7 +56,7 @@ run and the guide to read.
 
 | Document                                      | Description                                                  |
 |-----------------------------------------------|--------------------------------------------------------------|
-| [Spring Boot Starter](spring-boot-starter.md) | zero-configuration auto-wiring of `AgenorRuntime` into any Spring Boot 4.0.x application |
+| [Spring Boot Starter](spring-boot-starter.md) | zero-configuration auto-wiring of `AgenorRuntime` into any Spring Boot 4.2.x application |
 
 ## Examples
 

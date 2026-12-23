@@ -101,7 +101,7 @@ bash tools/preflight.sh
 | `agenor-runtime-scanning` | Classpath scanning and DI-based agent discovery split out from `agenor-runtime` (ADR-027), isolated for GraalVM native-image friendliness. |
 | `agenor-adapters` | LLM providers (OpenAI, Anthropic, Ollama via LangChain4j), MCP adapter, A2A protocol. |
 | `agenor-adapters-persistence` | JDBC-backed directory and HITL persistence (ADR-022). |
-| `agenor-spring-boot-starter` | Spring Boot 4.0.x auto-configuration for Agenor. |
+| `agenor-spring-boot-starter` | Spring Boot 4.2.x auto-configuration for Agenor. |
 | `agenor-tools` | Web console (Jetty) and CLI (PicoCLI). |
 | `agenor-examples` | Runnable examples organized as a learning path; its README is the only list of the levels and their examples. |
 

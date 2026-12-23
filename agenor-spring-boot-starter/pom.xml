@@ -13,13 +13,11 @@
 
     <artifactId>agenor-spring-boot-starter</artifactId>
     <name>Agenor Spring Boot Starter</name>
-    <description>Spring Boot 4.0.x auto-configuration for agenor — multi-agent coordination for the JVM</description>
+    <description>Spring Boot 4.2.x auto-configuration for agenor — multi-agent coordination for the JVM</description>
 
     <properties>
         <!-- Pinned here; not in root pom to avoid leaking Spring Boot into non-Spring modules -->
-        <spring-boot.version>4.0.5</spring-boot.version>
-        <!-- Must match agenor-adapters/pom.xml to avoid classpath split -->
-        <lettuce.version>7.5.1.RELEASE</lettuce.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
     </properties>
 
     <dependencyManagement>
@@ -115,12 +113,11 @@
             <scope>test</scope>
         </dependency>
         <!-- Lettuce in test scope: lets us verify Redis auto-wiring without the
-             optional transitive dep being on the main classpath. Version must
-             match agenor-adapters to avoid a classpath split. -->
+             optional transitive dep being on the main classpath. At the version Spring
+             Boot manages, the one a starter user gets. -->
         <dependency>
             <groupId>io.lettuce</groupId>
             <artifactId>lettuce-core</artifactId>
-            <version>${lettuce.version}</version>
             <scope>test</scope>
         </dependency>
         <!-- H2 in test scope: lets us verify HITL JDBC auto-wiring against an in-process DB -->
