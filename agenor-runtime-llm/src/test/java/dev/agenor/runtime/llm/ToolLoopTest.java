@@ -140,7 +140,7 @@ class ToolLoopTest {
 
         assertThat(turn.response().content()).isEqualTo("sorry");
         assertThat(lastMessageOfRequest(1)).isEqualTo(
-                LLMMessage.function(call("1", "read"), "Error: tool 'read' failed: disk full"));
+                LLMMessage.functionError(call("1", "read"), "Error: tool 'read' failed: disk full"));
     }
 
     @Test
@@ -159,6 +159,8 @@ class ToolLoopTest {
                 .isEqualTo("Error: tool 'read' failed: IllegalArgumentException");
         assertThat(lastMessageOfRequest(3).content()).startsWith("Error: tool 'read' failed");
         assertThat(lastMessageOfRequest(5).content()).contains("returned no result");
+        assertThat(List.of(lastMessageOfRequest(1), lastMessageOfRequest(3), lastMessageOfRequest(5)))
+                .allMatch(LLMMessage::isError);
     }
 
     @Test
@@ -177,7 +179,7 @@ class ToolLoopTest {
         ToolLoop.Turn turn = run(this::execute);
 
         assertThat(executed).containsExactly("2");
-        assertThat(turn.messages().get(1)).isEqualTo(LLMMessage.function(call("1", "delete"),
+        assertThat(turn.messages().get(1)).isEqualTo(LLMMessage.functionError(call("1", "delete"),
                 "Error: there is no tool 'delete'. Available tools: read, list"));
     }
 

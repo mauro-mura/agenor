@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`LLMMessage.functionError(call, reason)` builds the result of a call that failed.** `isError()`
+  tells it from an ordinary result. `ToolLoop` uses it for a tool that fails and for one that was not
+  offered.
+
 - **`McpClientFactory.fromStreamableHttp(url)` reaches a current remote MCP server.** Streamable HTTP
   is the remote transport of the MCP protocol since revision 2025-03-26, and Agenor offered only the
   one it replaced. A variant takes an executor and telemetry. After a server restarts, the next call
@@ -41,6 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING: `LLMMessage` has a sixth record component, `isError`.** It changes the canonical
+  constructor and every record pattern over `LLMMessage`; the factory methods keep their signatures.
+  See ADR-007, amendment 2026-12-24.
+  Migration: a direct `new LLMMessage(...)` passes `false` as the sixth argument, and a record
+  pattern takes one more component.
+
 - **The MCP adapter is built on the MCP Java SDK 2.2.1.** It was on 1.0.0. An application that pins
   SDK 1.x, or uses its types directly, has to move to 2.x too. The SDK asks for `reactor-core` 3.9.0:
   with Lettuce on the classpath, pin it as `docs/adapters/redis.md` shows.
@@ -57,6 +67,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   JDBC persistence, Boot now manages Flyway 12.
 
 ### Fixed
+
+- **An MCP tool result the server marks `isError` is no longer an ordinary result.**
+  `McpFunctionAdapter` dropped the flag, so an application could not tell a refused call from a good
+  one. `LLMMessage.isError()` now carries it, also for malformed arguments, and the Anthropic adapter
+  sends it as `is_error`. OpenAI and Ollama have no field for it: there the model reads the text, as
+  before. See `docs/adapters/mcp.md`.
 
 - **An MCP tool result with only `structuredContent` reaches the model.** It arrived as an empty
   string, with no warning. The model now reads it as JSON when the rest of the result is empty.

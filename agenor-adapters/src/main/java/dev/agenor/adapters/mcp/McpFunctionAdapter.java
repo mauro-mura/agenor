@@ -115,12 +115,14 @@ public class McpFunctionAdapter {
         if (args.isEmpty()) {
             String shown = shorten(call.arguments());
             log.warn("MCP tool '{}' not called: its arguments are not a JSON object: {}", call.name(), shown);
-            return CompletableFuture.completedFuture(LLMMessage.function(call,
+            return CompletableFuture.completedFuture(LLMMessage.functionError(call,
                     "Error: the arguments for '" + call.name() + "' are not a JSON object, so the tool"
                             + " was not called. Received: " + shown));
         }
         return registry.callTool(call.name(), args.get())
-                .thenApply(result -> LLMMessage.function(call, result.content()));
+                .thenApply(result -> result.isError()
+                        ? LLMMessage.functionError(call, result.content())
+                        : LLMMessage.function(call, result.content()));
     }
 
     // -------------------------------------------------------------------------

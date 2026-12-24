@@ -70,6 +70,22 @@ class LLMMessageTest {
         assertEquals("{\"temperature\": 22}", message.content());
         assertEquals("get_weather", message.name());
         assertEquals(call.id(), message.functionCallId());
+        assertFalse(message.isError());
+    }
+
+    @Test
+    @DisplayName("Should mark the result of a failed call as an error, paired to its call")
+    void testFunctionErrorMessage() {
+        FunctionCall call = FunctionCall.of("read_file", "{\"path\": \"gone.md\"}");
+        LLMMessage message = LLMMessage.functionError(call, "no such file");
+
+        assertTrue(message.isFunction());
+        assertTrue(message.isError());
+        assertEquals("no such file", message.content());
+        assertEquals("read_file", message.name());
+        assertEquals(call.id(), message.functionCallId());
+        assertTrue(message.toString().contains("isError=true"));
+        assertThrows(NullPointerException.class, () -> LLMMessage.functionError(null, "no such file"));
     }
 
     @Test
@@ -83,7 +99,7 @@ class LLMMessageTest {
     @DisplayName("Should reject null role")
     void testNullRole() {
         assertThrows(NullPointerException.class, () -> {
-            new LLMMessage(null, "content", null, null, null);
+            new LLMMessage(null, "content", null, null, null, false);
         });
     }
 
@@ -91,7 +107,7 @@ class LLMMessageTest {
     @DisplayName("Should reject message without content or function calls")
     void testNoContentOrFunctions() {
         assertThrows(IllegalArgumentException.class, () -> {
-            new LLMMessage(LLMMessage.Role.ASSISTANT, null, null, null, null);
+            new LLMMessage(LLMMessage.Role.ASSISTANT, null, null, null, null, false);
         });
     }
 
@@ -99,7 +115,7 @@ class LLMMessageTest {
     @DisplayName("Should allow assistant message with only function calls")
     void testAssistantWithOnlyFunctionCalls() {
         FunctionCall call = FunctionCall.of("calculate", "{\"a\": 5, \"b\": 3}");
-        LLMMessage message = new LLMMessage(LLMMessage.Role.ASSISTANT, null, null, List.of(call), null);
+        LLMMessage message = new LLMMessage(LLMMessage.Role.ASSISTANT, null, null, List.of(call), null, false);
 
         assertNull(message.content());
         assertTrue(message.hasFunctionCalls());
@@ -130,7 +146,7 @@ class LLMMessageTest {
     @DisplayName("Should handle null content in truncation")
     void testTruncateNullContent() {
         FunctionCall call = FunctionCall.of("test", "{}");
-        LLMMessage message = new LLMMessage(LLMMessage.Role.ASSISTANT, null, null, List.of(call), null);
+        LLMMessage message = new LLMMessage(LLMMessage.Role.ASSISTANT, null, null, List.of(call), null, false);
 
         String truncated = message.truncatedContent(20);
         assertEquals("[no content]", truncated);
@@ -143,7 +159,7 @@ class LLMMessageTest {
         List<FunctionCall> calls = new java.util.ArrayList<>();
         calls.add(call);
 
-        LLMMessage message = new LLMMessage(LLMMessage.Role.ASSISTANT, "test", null, calls, null);
+        LLMMessage message = new LLMMessage(LLMMessage.Role.ASSISTANT, "test", null, calls, null, false);
 
         // Original list modification should not affect message
         calls.clear();

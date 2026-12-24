@@ -145,6 +145,19 @@ class McpFunctionAdapterTest {
         assertEquals("read_file", result.name());
         // Paired to the call it answers, not just named after it.
         assertEquals("call-1", result.functionCallId());
+        assertFalse(result.isError());
+    }
+
+    /** The server's refusal used to reach the caller as an ordinary result, its text the only sign. */
+    @Test
+    void execute_resultTheServerMarksAsError_shouldKeepTheFlag() throws Exception {
+        var refusing = adapterReturning(McpToolResult.error("ENOENT: no such file"), readFileTool);
+
+        LLMMessage result = refusing.execute(new FunctionCall("call-1", "read_file", "{}")).get();
+
+        assertTrue(result.isError());
+        assertEquals("ENOENT: no such file", result.content());
+        assertEquals("call-1", result.functionCallId());
     }
 
     @Test
@@ -192,6 +205,7 @@ class McpFunctionAdapterTest {
             LLMMessage result = adapter.execute(FunctionCall.of("read_file", arguments)).join();
 
             assertEquals(LLMMessage.Role.FUNCTION, result.role());
+            assertTrue(result.isError());
             assertTrue(result.content().contains("not a JSON object"), result.content());
             assertTrue(result.content().contains(arguments), result.content());
         });
@@ -274,6 +288,10 @@ class McpFunctionAdapterTest {
     }
 
     private static McpFunctionAdapter adapterFor(McpTool... tools) {
+        return adapterReturning(McpToolResult.success(""), tools);
+    }
+
+    private static McpFunctionAdapter adapterReturning(McpToolResult result, McpTool... tools) {
         McpClient client = new McpClient() {
             @Override
             public CompletableFuture<List<McpTool>> listTools() {
@@ -282,7 +300,7 @@ class McpFunctionAdapterTest {
 
             @Override
             public CompletableFuture<McpToolResult> callTool(String name, Map<String, Object> args) {
-                return CompletableFuture.completedFuture(McpToolResult.success(""));
+                return CompletableFuture.completedFuture(result);
             }
 
             @Override

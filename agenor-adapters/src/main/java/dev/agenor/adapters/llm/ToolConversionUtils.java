@@ -49,7 +49,8 @@ public final class ToolConversionUtils {
 
     /**
      * Converts a {@code FUNCTION}-role message into the {@code tool_result} LangChain4j expects
-     * — the return half of a tool-calling round trip.
+     * — the return half of a tool-calling round trip. {@link LLMMessage#isError()} goes with it;
+     * of the three clients, only Anthropic's sends it on.
      *
      * @param provider the provider name, used only in the exception message
      * @param message  a message with role {@code FUNCTION}
@@ -66,7 +67,12 @@ public final class ToolConversionUtils {
                     + "String), not the deprecated two-argument overload, so the result can be "
                     + "paired to the call it answers");
         }
-        return ToolExecutionResultMessage.from(message.functionCallId(), message.name(), message.content());
+        return ToolExecutionResultMessage.builder()
+                .id(message.functionCallId())
+                .toolName(message.name())
+                .text(message.content())
+                .isError(message.isError())
+                .build();
     }
 
     /**

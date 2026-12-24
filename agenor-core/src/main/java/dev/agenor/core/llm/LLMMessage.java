@@ -33,6 +33,10 @@ import java.util.Objects;
  *        its call needs this id — two parallel calls to the same function are otherwise
  *        ambiguous — and a provider that requires the pairing (Anthropic's {@code tool_use} /
  *        {@code tool_result}) rejects the request without it
+ * @param isError {@code true} for a {@code FUNCTION}-role message whose call failed or was refused;
+ *        {@code false} for every other message. The content says what went wrong, and every model
+ *        reads it. Of the providers in {@code agenor-adapters}, only Anthropic's API has a field
+ *        for the flag itself
  *
  * @since 0.3.0
  */
@@ -41,7 +45,8 @@ public record LLMMessage(
     String content,
     String name,
     List<FunctionCall> functionCalls,
-    String functionCallId
+    String functionCallId,
+    boolean isError
 ) {
 
     /**
@@ -100,7 +105,7 @@ public record LLMMessage(
      * @return a new system message
      */
     public static LLMMessage system(String content) {
-        return new LLMMessage(Role.SYSTEM, content, null, null, null);
+        return new LLMMessage(Role.SYSTEM, content, null, null, null, false);
     }
 
     /**
@@ -112,7 +117,7 @@ public record LLMMessage(
      * @return a new user message
      */
     public static LLMMessage user(String content) {
-        return new LLMMessage(Role.USER, content, null, null, null);
+        return new LLMMessage(Role.USER, content, null, null, null, false);
     }
 
     /**
@@ -124,7 +129,7 @@ public record LLMMessage(
      * @return a new assistant message
      */
     public static LLMMessage assistant(String content) {
-        return new LLMMessage(Role.ASSISTANT, content, null, null, null);
+        return new LLMMessage(Role.ASSISTANT, content, null, null, null, false);
     }
 
     /**
@@ -137,7 +142,7 @@ public record LLMMessage(
      * @return a new assistant message with function calls
      */
     public static LLMMessage assistant(String content, List<FunctionCall> functionCalls) {
-        return new LLMMessage(Role.ASSISTANT, content, null, functionCalls, null);
+        return new LLMMessage(Role.ASSISTANT, content, null, functionCalls, null, false);
     }
 
     /**
@@ -151,11 +156,26 @@ public record LLMMessage(
      *             and {@link FunctionCall#name()} are carried onto the message
      * @param result the function result (typically JSON)
      * @return a new function message, paired to {@code call}
+     * @see #functionError(FunctionCall, String)
      * @since 0.36.0
      */
     public static LLMMessage function(FunctionCall call, String result) {
         Objects.requireNonNull(call, "FunctionCall cannot be null");
-        return new LLMMessage(Role.FUNCTION, result, call.name(), null, call.id());
+        return new LLMMessage(Role.FUNCTION, result, call.name(), null, call.id(), false);
+    }
+
+    /**
+     * Create the result message of a function call that failed or was refused, paired to its call
+     * like {@link #function(FunctionCall, String)} and with {@link #isError()} set.
+     *
+     * @param call the {@link FunctionCall} this message answers
+     * @param error what went wrong, in words the model can act on
+     * @return a new function message, paired to {@code call} and marked as an error
+     * @since 0.44.0
+     */
+    public static LLMMessage functionError(FunctionCall call, String error) {
+        Objects.requireNonNull(call, "FunctionCall cannot be null");
+        return new LLMMessage(Role.FUNCTION, error, call.name(), null, call.id(), true);
     }
 
     // ========================================================================
@@ -236,6 +256,9 @@ public record LLMMessage(
         }
         if (hasFunctionCalls()) {
             sb.append(", functionCalls=").append(functionCalls.size());
+        }
+        if (isError) {
+            sb.append(", isError=true");
         }
         sb.append('}');
         return sb.toString();

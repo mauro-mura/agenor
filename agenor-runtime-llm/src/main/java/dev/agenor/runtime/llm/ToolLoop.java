@@ -41,6 +41,9 @@ import java.util.stream.Collectors;
  *   <li><b>Several calls in one reply.</b> They run one after the other, in the order given.</li>
  * </ul>
  *
+ * <p>A result the loop writes itself, for the second and third case, has
+ * {@link LLMMessage#isError()} set.
+ *
  * <p>A failure of the provider ends the turn with that failure.
  *
  * <p>It keeps no state between turns and writes to no memory: {@link Turn#messages()} is what a
@@ -95,7 +98,8 @@ public final class ToolLoop {
      * @param provider the model to ask
      * @param functions the functions offered to the model, on every request
      * @param executor runs one call and returns its result, built with
-     *        {@link LLMMessage#function(FunctionCall, String)}
+     *        {@link LLMMessage#function(FunctionCall, String)}, or with
+     *        {@link LLMMessage#functionError(FunctionCall, String)} for a call that failed
      */
     public ToolLoop(LLMProvider provider, List<FunctionDefinition> functions,
                     Function<FunctionCall, CompletableFuture<LLMMessage>> executor) {
@@ -108,7 +112,8 @@ public final class ToolLoop {
      * @param provider the model to ask
      * @param functions the functions offered to the model, on every request
      * @param executor runs one call and returns its result, built with
-     *        {@link LLMMessage#function(FunctionCall, String)}
+     *        {@link LLMMessage#function(FunctionCall, String)}, or with
+     *        {@link LLMMessage#functionError(FunctionCall, String)} for a call that failed
      * @param maxRounds how many rounds a turn may take, at least 1
      */
     public ToolLoop(LLMProvider provider, List<FunctionDefinition> functions,
@@ -181,7 +186,7 @@ public final class ToolLoop {
     private CompletableFuture<LLMMessage> execute(FunctionCall call) {
         if (!offered.contains(call.name())) {
             log.warn("The model called '{}', which it was not offered", call.name());
-            return CompletableFuture.completedFuture(LLMMessage.function(call,
+            return CompletableFuture.completedFuture(LLMMessage.functionError(call,
                     "Error: there is no tool '" + call.name() + "'. Available tools: "
                             + functions.stream().map(FunctionDefinition::name)
                                     .collect(Collectors.joining(", "))));
@@ -204,6 +209,7 @@ public final class ToolLoop {
         log.warn("Tool '{}' failed", call.name(), cause);
         String reason = cause.getMessage() != null
                 ? cause.getMessage() : cause.getClass().getSimpleName();
-        return LLMMessage.function(call, "Error: tool '" + call.name() + "' failed: " + reason);
+        return LLMMessage.functionError(call,
+                "Error: tool '" + call.name() + "' failed: " + reason);
     }
 }

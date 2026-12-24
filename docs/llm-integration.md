@@ -166,6 +166,7 @@ LLMMessage.system("You are an assistant.");   // SYSTEM
 LLMMessage.user("Hello!");                    // USER
 LLMMessage.assistant("Hi there!");            // ASSISTANT
 LLMMessage.function(call, resultJson);        // FUNCTION (tool result), paired to its call
+LLMMessage.functionError(call, reason);       // FUNCTION, for a call that failed: isError() is true
 ```
 
 ### Reading LLMResponse
@@ -261,6 +262,10 @@ The functions go to the loop, not to the request: a request with its own is refu
 | The model names a tool that was not offered | The executor is not called; the model reads which tools exist |
 | One reply holds several calls | They run one after the other, in order |
 | The provider fails | The future fails with the provider's exception |
+
+The results the loop writes itself, for a tool that failed or was not offered, have
+`LLMMessage.isError()` set. An executor marks its own with `LLMMessage.functionError(call, reason)`.
+Every model reads the text; the flag is for your code, and only Anthropic's API is sent it too.
 
 **It does not touch memory.** To keep the turn, add the user's message and `turn.messages()` to the
 history in one `addConversationMessages` call.

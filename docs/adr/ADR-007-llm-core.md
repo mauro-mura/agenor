@@ -102,5 +102,36 @@ have to change; a method there can still be added later, on top of this class.
 ### What this does not decide
 
 Guardrails do not see a tool's result. `LLMMessage` still has no error flag, so a failed tool and an
-MCP result marked `isError` reach the provider as ordinary results. A streamed loop is not possible
+MCP result marked `isError` reach the provider as ordinary results (decided on 2026-12-24, below). A
+streamed loop is not possible
 while a `StreamingChunk` carries text only.
+
+---
+
+## Amendment — 2026-12-24: a tool result says when it is an error
+
+**Status**: Accepted. Decides the error flag the 2026-12-21 amendment left open.
+
+### What this fills
+
+`McpFunctionAdapter.execute` kept the text of a result and dropped the server's `isError`. The model
+could still read what went wrong; the application could not tell. `agenor-example-research` lists
+the documents behind an answer, and counted a read the server had refused as one of them.
+
+### D-3 — `LLMMessage` gains a sixth component, `isError`
+
+1. `LLMMessage.functionError(FunctionCall, String)` builds a `FUNCTION` message with the flag set;
+   `function(FunctionCall, String)` leaves it `false`. This is `BREAKING` on `agenor-core`, as the
+   fifth component was: the canonical constructor's arity changes.
+2. `McpFunctionAdapter` sets it for a result the server marks `isError` and for malformed arguments;
+   `ToolLoop` for a tool that failed and for one that was not offered.
+3. It reaches LangChain4j's `ToolExecutionResultMessage` for every provider. In 1.20.0 only the
+   Anthropic client sends it, as `is_error`: the other two APIs get the text, as before.
+
+A prefix in the text was the alternative. The model would read it, but an application would have to
+parse it, and a document can start with the same words.
+
+### What this does not decide
+
+A failure that the server reports in the text alone is still an ordinary result. Whether the flag
+changes what a model does with an error was not measured.

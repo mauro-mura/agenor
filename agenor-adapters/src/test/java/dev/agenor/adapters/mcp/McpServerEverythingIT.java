@@ -84,6 +84,17 @@ class McpServerEverythingIT {
                 .get(30, TimeUnit.SECONDS);
 
         assertThat(result.content()).contains("5");
+        assertThat(result.isError()).isFalse();
+    }
+
+    /** Arguments that are JSON but not what the tool asks for: the server refuses them, and says so. */
+    @Test
+    void aCallTheServerRefusesIsMarkedAsAnError() throws Exception {
+        LLMMessage result = adapter.execute(FunctionCall.of("get-sum", "{\"a\": \"two\"}"))
+                .get(30, TimeUnit.SECONDS);
+
+        assertThat(result.isError()).as(result.content()).isTrue();
+        assertThat(result.content()).isNotBlank();
     }
 
     /** The control: well-formed arguments reach the tool, which honours them. */
@@ -119,5 +130,6 @@ class McpServerEverythingIT {
         assertThat(result.content())
                 .doesNotContain("resource links")
                 .contains("not a JSON object", arguments);
+        assertThat(result.isError()).isTrue();
     }
 }

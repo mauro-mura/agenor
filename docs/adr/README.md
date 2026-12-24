@@ -209,7 +209,8 @@ graph TD
   an ordinary message; Ollama rejects a function-calling message with a classified exception
   instead of a generic one. Since 0.39.0 Ollama takes part in the round trip too. Amended again on
   2026-12-21: `ToolLoop`, in `agenor-runtime-llm`, runs the calls and sends the results back, as a
-  component beside `LLMAgent` rather than a method of it
+  component beside `LLMAgent` rather than a method of it. And on 2026-12-24: `LLMMessage.isError()`
+  tells the result of a failed call from an ordinary one
 - **ADR-018** (Optional Adapter Deps) governs ADR-019 and future adapter ADRs
 - **ADR-019** (OTel Instrumentation) builds on ADR-002, ADR-003, ADR-018
 - **ADR-020** (Core API Refactor) builds on ADR-002, ADR-004; prerequisite for ADR-021, ADR-022, ADR-023

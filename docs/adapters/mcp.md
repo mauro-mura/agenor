@@ -119,8 +119,14 @@ the model. The same happens to a tool whose input schema is not a JSON object.
 When the model calls a tool with arguments that are not one JSON object (an unclosed `{`,
 `count=1`, `[1]`), `execute(call)` does not call the tool. It returns a `FUNCTION` message saying
 the arguments were malformed and repeating them, so the model can retry, and logs a WARN. Missing,
-blank or `{}` arguments mean no arguments. The message reads like any other result: `LLMMessage`
-has no error flag yet, the same limit that applies to a tool result the server marks `isError`.
+blank or `{}` arguments mean no arguments.
+
+That message has `LLMMessage.isError()` set, and so does the result of a call the server marks
+`isError`, such as reading a file that is not there. The flag is for the code that runs the calls,
+for example to leave a failed read out of the sources of an answer. The model reads the text either
+way, and only Anthropic's API is sent the flag too. A server can also report a failure in the text
+alone: `read_multiple_files` of `server-filesystem` 2.0.0 does when every file is missing, and
+then `isError()` is `false`.
 
 ---
 
