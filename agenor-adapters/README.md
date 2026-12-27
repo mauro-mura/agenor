@@ -136,7 +136,6 @@ import dev.agenor.core.llm.LLMProvider;
 LLMProvider openai = LLMProviderFactory.openai()
     .apiKey(System.getenv("OPENAI_API_KEY"))
     .modelName(System.getenv("OPENAI_MODEL"))  // required: there is no default
-    .temperature(0.7)
     .maxTokens(2000)
     .timeout(Duration.ofSeconds(60))
     .build();
@@ -145,7 +144,6 @@ LLMProvider openai = LLMProviderFactory.openai()
 LLMProvider anthropic = LLMProviderFactory.anthropic()
     .apiKey(System.getenv("ANTHROPIC_API_KEY"))
     .modelName(System.getenv("ANTHROPIC_MODEL"))
-    .temperature(0.7)
     .maxTokens(4096)
     .build();
 
@@ -185,7 +183,7 @@ with.
 | `apiKey(String)` | — | API key (required for OpenAI/Anthropic) |
 | `modelName(String)` | see above | The model's id, as the vendor names it |
 | `baseUrl(String)` | provider default | Custom endpoint or Ollama server URL |
-| `temperature(Double)` | `0.7` | Sampling temperature (0.0–2.0) |
+| `temperature(Double)` | unset | Sampling temperature (0.0–2.0). Left unset, none is sent and the model's own default applies; some models refuse it |
 | `maxTokens(Integer)` | `2000` (OpenAI/Ollama), `4096` (Anthropic) | Max output tokens |
 | `timeout(Duration)` | `60s` | Request timeout |
 | `logRequests(boolean)` | `false` | Log full request payload |

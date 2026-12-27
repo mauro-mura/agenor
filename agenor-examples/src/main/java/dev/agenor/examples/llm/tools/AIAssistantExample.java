@@ -40,7 +40,6 @@ public class AIAssistantExample {
         // Local Ollama by default; set LLM_BACKEND=groq/openai/anthropic
         // (+ the matching *_API_KEY) to use a different backend — see ExampleLLMProvider.
         LLMProvider llmProvider = ExampleLLMProvider.builder()
-                .temperature(0.7)
                 .maxTokens(1500)
                 .build();
 

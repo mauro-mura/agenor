@@ -64,7 +64,6 @@ stop answering with them.
 LLMProvider openai = LLMProviderFactory.openai()
     .apiKey(System.getenv("OPENAI_API_KEY"))
     .modelName(System.getenv("OPENAI_MODEL"))
-    .temperature(0.7)
     .maxTokens(2000)
     .timeout(Duration.ofSeconds(60))
     .build();
@@ -73,7 +72,6 @@ LLMProvider openai = LLMProviderFactory.openai()
 LLMProvider anthropic = LLMProviderFactory.anthropic()
     .apiKey(System.getenv("ANTHROPIC_API_KEY"))
     .modelName(System.getenv("ANTHROPIC_MODEL"))
-    .temperature(0.7)
     .maxTokens(4096)
     .build();
 
@@ -136,7 +134,6 @@ want to route a specific request to a different model than the provider default.
 LLMRequest request = LLMRequest.builder()
     .systemMessage("You are a helpful assistant.")
     .userMessage("What is the capital of France?")
-    .temperature(0.7)
     .maxTokens(200)
     .build();
 
@@ -653,7 +650,7 @@ boolean worthRetrying(Throwable t) {
 | `apiKey(String)` | — | Required. `OPENAI_API_KEY` |
 | `modelName(String)` | — | Required. Model identifier |
 | `baseUrl(String)` | OpenAI default | Custom endpoint |
-| `temperature(Double)` | `0.7` | 0.0–2.0 |
+| `temperature(Double)` | unset | 0.0–2.0. Left unset, none is sent and the model's own default applies. Some models refuse the parameter with HTTP 400, among them Claude 4.7 and later |
 | `maxTokens(Integer)` | `2000` | Max output tokens |
 | `timeout(Duration)` | `60s` | Request timeout |
 | `logRequests(boolean)` | `false` | Log request payload |

@@ -47,6 +47,18 @@ class SummarizationStrategyTest {
                 .extracting(LLMRequest::model).isEqualTo("gpt-4.1-mini");
     }
 
+    /** Current Claude models answer 400 to a temperature, so a summary must not ask for one. */
+    @Test
+    void generateSummary_shouldLeaveTheTemperatureToTheProvider() {
+        ScriptedLLMProvider recording = ScriptedLLMProvider.create().reply("a summary");
+
+        new SummarizationStrategy(recording, "m")
+                .selectMessages(promptAndTurns("You answer in French.", 20), 4000, estimator);
+
+        assertThat(recording.requests()).singleElement()
+                .extracting(LLMRequest::temperature).isNull();
+    }
+
     // ========== SYSTEM MESSAGES ==========
 
     private static List<LLMMessage> promptAndTurns(String prompt, int turns) {

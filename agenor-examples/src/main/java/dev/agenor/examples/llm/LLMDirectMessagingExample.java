@@ -29,7 +29,6 @@ public class LLMDirectMessagingExample {
 
     public static void main(String[] args) throws Exception {
         LLMProvider llmProvider = ExampleLLMProvider.builder()
-            .temperature(0.7)
             .maxTokens(1500)
             .build();
 
@@ -125,7 +124,6 @@ public class LLMDirectMessagingExample {
             LLMRequest request = LLMRequest.builder()
                 .addMessage(LLMMessage.system("You are an expert research planner."))
                 .addMessage(LLMMessage.user(planningPrompt))
-                .temperature(0.7)
                 .maxTokens(400)
                 .build();
 
@@ -194,7 +192,6 @@ public class LLMDirectMessagingExample {
             LLMRequest request = LLMRequest.builder()
                 .addMessage(LLMMessage.system("You are an expert research synthesizer."))
                 .addMessage(LLMMessage.user(synthPrompt))
-                .temperature(0.5)
                 .maxTokens(800)
                 .build();
 
@@ -270,7 +267,7 @@ public class LLMDirectMessagingExample {
                     "Technical analysis of: '%s'\nFocus on: core technologies, feasibility, " +
                     "scalability requirements, innovation opportunities.", topic)))
                 .addFunction(techTool)
-                .temperature(0.6).maxTokens(700)
+                .maxTokens(700)
                 .build();
 
             return llm.chat(request).thenAccept(response -> {
@@ -345,7 +342,7 @@ public class LLMDirectMessagingExample {
                     "Market analysis of: '%s'\nFocus on: market size, drivers, customer segments, " +
                     "barriers and opportunities.", topic)))
                 .addFunction(marketTool)
-                .temperature(0.6).maxTokens(700)
+                .maxTokens(700)
                 .build();
 
             return llm.chat(request).thenAccept(response -> {
@@ -431,7 +428,7 @@ public class LLMDirectMessagingExample {
                     "Competitive analysis of: '%s'\nFocus on: major players, competitive advantages, " +
                     "strategic threats, emerging competitors.", topic)))
                 .addFunction(compTool)
-                .temperature(0.6).maxTokens(700)
+                .maxTokens(700)
                 .build();
 
             return llm.chat(request).thenAccept(response -> {
