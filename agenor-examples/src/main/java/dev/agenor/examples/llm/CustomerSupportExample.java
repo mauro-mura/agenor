@@ -16,7 +16,6 @@ public class CustomerSupportExample {
     public static void main(String[] args) {
         // Initialize LLM provider (local Ollama by default; see ExampleLLMProvider)
         LLMProvider llmProvider = ExampleLLMProvider.builder()
-            .temperature(0.7)
             .build();
 
         // Create Agenor runtime

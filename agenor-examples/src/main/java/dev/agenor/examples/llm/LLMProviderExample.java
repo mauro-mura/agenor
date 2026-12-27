@@ -40,7 +40,6 @@ public class LLMProviderExample {
         System.out.println("--- Example 1: Basic Chat ---");
 
         LLMProvider provider = ExampleLLMProvider.builder()
-            .temperature(0.7)
             .maxTokens(150)
             .build();
 
@@ -158,7 +157,6 @@ public class LLMProviderExample {
         System.out.println("Type 'quit' to exit\n");
 
         LLMProvider provider = ExampleLLMProvider.builder()
-            .temperature(0.8)
             .build();
 
         ConversationManager conversation = new ConversationManager();

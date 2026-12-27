@@ -68,6 +68,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The OpenAI and Anthropic providers send no temperature unless you set one.** Both sent 0.7 in
+  every request, and Claude 4.7 and later models answer HTTP 400 to it, so no call to them went
+  through. `SummarizationStrategy` no longer asks for 0.3, and the examples set none. A model now
+  applies its own default: call `temperature(0.7)` on the builder to keep the old value, on a model
+  that accepts it.
+
 - **An MCP tool result the server marks `isError` is no longer an ordinary result.**
   `McpFunctionAdapter` dropped the flag, so an application could not tell a refused call from a good
   one. `LLMMessage.isError()` now carries it, also for malformed arguments, and the Anthropic adapter

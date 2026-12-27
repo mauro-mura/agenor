@@ -36,7 +36,6 @@ public class LLMFaultToleranceExample {
         // Local Ollama by default; set LLM_BACKEND=groq/openai/anthropic
         // (+ the matching *_API_KEY) to use a different backend — see ExampleLLMProvider.
         LLMProvider llmProvider = ExampleLLMProvider.builder()
-            .temperature(0.7)
             .maxTokens(1500)
             .build();
 
@@ -149,7 +148,6 @@ class DynamicCoordinator extends BaseAgent {
         LLMRequest request = LLMRequest.builder()
             .addMessage(LLMMessage.system("You are a research planning expert."))
             .addMessage(LLMMessage.user(planningPrompt))
-            .temperature(0.7)
             .maxTokens(400)
             .build();
 
@@ -286,7 +284,6 @@ class DynamicCoordinator extends BaseAgent {
         LLMRequest request = LLMRequest.builder()
             .addMessage(LLMMessage.system("You are an expert research synthesizer."))
             .addMessage(LLMMessage.user(synthPrompt))
-            .temperature(0.5)
             .maxTokens(900)
             .build();
 
@@ -404,7 +401,6 @@ class DynamicTechnicalResearcher extends BaseAgent {
             .addMessage(LLMMessage.system("You are a senior technical architect."))
             .addMessage(LLMMessage.user(analysisPrompt))
             .addFunction(techTool)
-            .temperature(0.6)
             .maxTokens(700)
             .build();
 
@@ -493,7 +489,6 @@ class DynamicMarketResearcher extends BaseAgent {
             .addMessage(LLMMessage.system("You are a market research analyst."))
             .addMessage(LLMMessage.user(analysisPrompt))
             .addFunction(marketTool)
-            .temperature(0.6)
             .maxTokens(700)
             .build();
 
@@ -582,7 +577,6 @@ class DynamicCompetitorResearcher extends BaseAgent {
             .addMessage(LLMMessage.system("You are a competitive intelligence expert."))
             .addMessage(LLMMessage.user(analysisPrompt))
             .addFunction(compTool)
-            .temperature(0.6)
             .maxTokens(700)
             .build();
 

@@ -49,7 +49,6 @@ public class CustomerSupportAgent extends BaseAgent {
                                         "Respond in JSON format."
                         ))
                         .addMessage(LLMMessage.user("Analyze this ticket:\n\n" + ticketContent))
-                        .temperature(0.3)
                         .maxTokens(500)
                         .build()
         ).thenAccept(response -> {
@@ -96,7 +95,6 @@ public class CustomerSupportAgent extends BaseAgent {
                                         ticketText, sentiment, priority
                                 )
                         ))
-                        .temperature(0.7)
                         .maxTokens(300)
                         .build()
         ).thenAccept(response -> {

@@ -58,7 +58,7 @@ public class LLMConfig {
                 case OPENAI -> LLMProviderFactory.openai()
                     .apiKey(apiKey)
                     .modelName(resolveModelName())
-                    .temperature(temperature != null ? temperature : 0.7)
+                    .temperature(temperature)
                     .maxTokens(maxTokens != null ? maxTokens : 1000)
                     .timeout(Duration.ofSeconds(30))
                     .build();
@@ -67,7 +67,7 @@ public class LLMConfig {
                     .apiKey(apiKey)
                     .baseUrl(GROQ_BASE_URL)
                     .modelName(resolveModelName())
-                    .temperature(temperature != null ? temperature : 0.7)
+                    .temperature(temperature)
                     .maxTokens(maxTokens != null ? maxTokens : 1000)
                     .timeout(Duration.ofSeconds(30))
                     .build();
@@ -75,7 +75,7 @@ public class LLMConfig {
                 case ANTHROPIC -> LLMProviderFactory.anthropic()
                     .apiKey(apiKey)
                     .modelName(resolveModelName())
-                    .temperature(temperature != null ? temperature : 0.7)
+                    .temperature(temperature)
                     .maxTokens(maxTokens != null ? maxTokens : 1000)
                     .timeout(Duration.ofSeconds(30))
                     .build();
@@ -83,7 +83,7 @@ public class LLMConfig {
                 case OLLAMA -> LLMProviderFactory.ollama()
                     .baseUrl(resolveBaseUrl())
                     .modelName(resolveModelName())
-                    .temperature(temperature != null ? temperature : 0.7)
+                    .temperature(temperature)
                     .timeout(Duration.ofMinutes(2))
                     .build();
 

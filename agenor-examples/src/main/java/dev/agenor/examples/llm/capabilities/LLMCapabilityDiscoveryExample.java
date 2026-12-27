@@ -29,7 +29,6 @@ public class LLMCapabilityDiscoveryExample {
 
     public static void main(String[] args) throws Exception {
         LLMProvider llmProvider = ExampleLLMProvider.builder()
-            .temperature(0.7)
             .maxTokens(1500)
             .build();
 
@@ -133,7 +132,6 @@ class CapabilityCoordinator extends BaseAgent {
         LLMRequest request = LLMRequest.builder()
             .addMessage(LLMMessage.system("You are a research planner."))
             .addMessage(LLMMessage.user(planningPrompt))
-            .temperature(0.7)
             .maxTokens(300)
             .build();
 
@@ -322,7 +320,6 @@ class CapabilityCoordinator extends BaseAgent {
         LLMRequest request = LLMRequest.builder()
             .addMessage(LLMMessage.system("You are a research synthesizer."))
             .addMessage(LLMMessage.user(synthPrompt))
-            .temperature(0.5)
             .maxTokens(800)
             .build();
 
@@ -420,7 +417,6 @@ class CapabilityTechSpecialist extends BaseAgent {
 
         LLMRequest request = LLMRequest.builder()
             .addMessage(LLMMessage.user(prompt))
-            .temperature(0.6)
             .maxTokens(700)
             .build();
 
@@ -474,7 +470,6 @@ class CapabilityMarketSpecialist extends BaseAgent {
 
         LLMRequest request = LLMRequest.builder()
             .addMessage(LLMMessage.user(prompt))
-            .temperature(0.6)
             .maxTokens(700)
             .build();
 
@@ -506,7 +501,6 @@ class CapabilityMarketSpecialist extends BaseAgent {
 
         LLMRequest request = LLMRequest.builder()
             .addMessage(LLMMessage.user(prompt))
-            .temperature(0.6)
             .maxTokens(700)
             .build();
 
@@ -560,7 +554,6 @@ class CapabilityCompetitorSpecialist extends BaseAgent {
 
         LLMRequest request = LLMRequest.builder()
             .addMessage(LLMMessage.user(prompt))
-            .temperature(0.6)
             .maxTokens(700)
             .build();
 

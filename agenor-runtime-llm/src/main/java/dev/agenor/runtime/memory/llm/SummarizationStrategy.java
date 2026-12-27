@@ -237,7 +237,7 @@ public class SummarizationStrategy implements ContextWindowStrategy {
      * Generate a summary of the provided messages.
      *
      * <p>When a {@link LLMProvider} is available, issues a blocking LLM call with
-     * temperature {@code 0.3} and a max token budget of {@value #ESTIMATED_SUMMARY_TOKENS}.
+     * no temperature, which some models refuse, and a max token budget of {@value #ESTIMATED_SUMMARY_TOKENS}.
      * The request is built as:
      * <ol>
      *   <li>A system message with {@link #SUMMARY_SYSTEM_PROMPT}</li>
@@ -267,7 +267,6 @@ public class SummarizationStrategy implements ContextWindowStrategy {
         LLMRequest summaryRequest = LLMRequest.builder().model(model)
                 .messages(requestMessages)
                 .maxTokens(ESTIMATED_SUMMARY_TOKENS)
-                .temperature(0.3)
                 .build();
 
         try {

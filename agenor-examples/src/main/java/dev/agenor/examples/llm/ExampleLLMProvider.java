@@ -44,7 +44,7 @@ public final class ExampleLLMProvider {
     private ExampleLLMProvider() {
     }
 
-    /** Builds a provider using default temperature/maxTokens. */
+    /** Builds a provider using the default maxTokens. */
     public static LLMProvider fromEnvironment() {
         return builder().build();
     }
@@ -54,13 +54,7 @@ public final class ExampleLLMProvider {
     }
 
     public static final class Builder {
-        private double temperature = 0.7;
         private int maxTokens = 1500;
-
-        public Builder temperature(double temperature) {
-            this.temperature = temperature;
-            return this;
-        }
 
         public Builder maxTokens(int maxTokens) {
             this.maxTokens = maxTokens;
@@ -86,7 +80,6 @@ public final class ExampleLLMProvider {
             LLMProvider provider = LLMProviderFactory.ollama()
                     .baseUrl(baseUrl)
                     .modelName(model)
-                    .temperature(temperature)
                     .timeout(Duration.ofMinutes(2))
                     .build();
 
@@ -103,7 +96,6 @@ public final class ExampleLLMProvider {
                     .apiKey(apiKey)
                     .baseUrl(GROQ_BASE_URL)
                     .modelName(model)
-                    .temperature(temperature)
                     .maxTokens(maxTokens)
                     .timeout(Duration.ofSeconds(60))
                     .build();
@@ -118,7 +110,6 @@ public final class ExampleLLMProvider {
             LLMProvider provider = LLMProviderFactory.openai()
                     .apiKey(apiKey)
                     .modelName(model)
-                    .temperature(temperature)
                     .maxTokens(maxTokens)
                     .timeout(Duration.ofSeconds(60))
                     .build();
@@ -133,7 +124,6 @@ public final class ExampleLLMProvider {
             LLMProvider provider = LLMProviderFactory.anthropic()
                     .apiKey(apiKey)
                     .modelName(model)
-                    .temperature(temperature)
                     .maxTokens(maxTokens)
                     .timeout(Duration.ofSeconds(60))
                     .build();

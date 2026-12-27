@@ -214,7 +214,7 @@ public class AnthropicProvider implements LLMProvider {
         private String apiKey;
         private String baseUrl;
         private String modelName;
-        private Double temperature = 0.7;
+        private Double temperature;
         private Integer maxTokens = 4096;
         private Duration timeout = Duration.ofSeconds(60);
         private boolean logRequests = false;
@@ -243,6 +243,10 @@ public class AnthropicProvider implements LLMProvider {
         }
 
 
+        /**
+         * The sampling temperature. Left unset, none is sent and the model's own default applies:
+         * some models refuse the parameter, with HTTP 400.
+         */
         public Builder temperature(Double temperature) {
             this.temperature = temperature;
             return this;

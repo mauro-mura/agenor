@@ -85,7 +85,6 @@ public class LLMResponseGenerator {
             LLMRequest request = LLMRequest.builder().model(modelName)
                 .systemMessage(systemPrompt)
                 .userMessage(userPrompt)
-                .temperature(0.7)
                 .maxTokens(500)
                 .build();
 
@@ -126,7 +125,6 @@ public class LLMResponseGenerator {
         LLMRequest request = LLMRequest.builder().model(modelName)
             .systemMessage(systemPrompt)
             .userMessage(userPrompt)
-            .temperature(0.7)
             .maxTokens(500)
             .build();
 

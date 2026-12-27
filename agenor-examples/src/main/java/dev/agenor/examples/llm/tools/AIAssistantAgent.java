@@ -218,7 +218,6 @@ public class AIAssistantAgent extends BaseAgent {
             .messages(conversation())
             .addMessage(question)
             .functionCall("auto")
-            .temperature(0.7)
             .maxTokens(1500)
             .build();
 
