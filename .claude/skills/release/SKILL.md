@@ -78,6 +78,11 @@ maintainer reports each one, `git status` — a new file left untracked is the f
 
 ### 5. Publish
 
+**First, CI on the release commit.** The push to `main` starts the `Integration Tests` workflow;
+both its jobs, containers and Ollama, must be green on the commit the tag names. If the run is
+missing, the maintainer starts it by hand from the Actions page (`workflow_dispatch`). A red job is
+read before it is run again. The schedule is weekly, so do not count on a recent scheduled run.
+
 Publishing the **GitHub release** is what triggers everything: `release.yml` (Central) and
 `deploy-docs.yml` (the site) both fire on that one event. Nothing is deployed by a local
 `mvn deploy`.

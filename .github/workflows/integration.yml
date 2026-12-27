@@ -7,8 +7,11 @@ on:
   push:
     branches: [main]
   schedule:
-    # 03:17 UTC — off the hour, where the runner queue is shorter.
-    - cron: '17 3 * * *'
+    # Mondays, 03:17 UTC — off the hour, where the runner queue is shorter. Every push to main
+    # already runs these tests, so a scheduled run repeats a tested commit: what it can catch is a
+    # change in the environment (runner, images, dependencies) or an intermittent failure. It was
+    # daily until 2026-12-27: 105 runs, all on a tested commit, 7 red.
+    - cron: '17 3 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -31,7 +34,7 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      # The two Ollama ITs carry @Tag("ollama") and run in the nightly job below.
+      # The two Ollama ITs carry @Tag("ollama") and run in the job below.
       # Excluding them by tag rather than by a negated `-Dit.test='!Ollama*IT'`:
       # that pattern *replaces* failsafe's `*IT` includes, so failsafe picks up
       # every test class in the tree and re-runs the whole unit suite under it —
@@ -59,13 +62,12 @@ jobs:
           path: '*/target/failsafe-reports/'
           retention-days: 30
 
-  # The Ollama ITs pull qwen2.5:0.5b inside a container. Nightly only, and not
-  # gating a push: the split is precautionary, since nobody has measured what they
-  # cost on a hosted runner. Once there is a measurement, record it here and move
-  # them into the job above if it is affordable.
+  # The Ollama ITs pull qwen2.5:0.5b inside a container. About 4 minutes on a hosted
+  # runner, whole build included (measured 2026-12-24 and 2026-12-25), so they run on
+  # every push too. A job of their own, in parallel: the job above takes about 8 minutes,
+  # and a failed model pull then does not hide the result of the other tests.
   ollama:
-    name: Integration tests (Ollama, nightly)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: Integration tests (Ollama)
     runs-on: ubuntu-latest
     timeout-minutes: 30
 

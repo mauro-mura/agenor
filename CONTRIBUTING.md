@@ -460,6 +460,10 @@ cannot check against something is a formality.
 - [ ] **Integration tests** — `mvn verify -Dintegration.tests.enabled=true` (needs Docker; the
       MCP one runs Node in a container, not on the host), and every `*IT` class reports `Skipped: 0`. They are opt-in, so
       `mvn clean install` alone runs none of them and still says `BUILD SUCCESS`.
+- [ ] **CI on the release commit** — both jobs of the `Integration Tests` workflow are green on
+      the commit the tag names, **before** the GitHub release is published. The push to `main`
+      starts them; if that run is missing, start the workflow by hand (`workflow_dispatch`).
+      Read a red job before running it again: an intermittent failure is still a failure to explain.
 - [ ] **Javadoc** — `mvn javadoc:javadoc` is clean, run **before** the tag rather than after it.
 - [ ] **Removal schedule** — `bash tools/api-census.sh --check` exits 0: no deprecation is past
       its declared release, and none lacks one.
