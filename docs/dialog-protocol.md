@@ -122,9 +122,10 @@ Three consequences worth knowing:
   `onDirectMessage()` must use a `@DialogueHandler` instead.
 - **An agent that is not a `BaseAgent` has no mailbox**, so dialogue subscribes to the
   recipient channel directly, exactly as before, and its own classifier guard still applies.
-- **A `@DialogueHandler` that throws is retried, then dead-lettered**, exactly like an
-  `@AgenorMessageHandler` — see [When delivery fails for good](messaging.md#when-delivery-fails-for-good).
-  Before 0.37.0 the exception was logged and the message acknowledged. On Redis the handler
+- **A `@DialogueHandler` that fails is retried, then dead-lettered**, whether it throws or returns
+  a future that fails, exactly like an `@AgenorMessageHandler` — see [When delivery fails for good](messaging.md#when-delivery-fails-for-good).
+  Before 0.37.0 the exception was logged and the message acknowledged; before 0.45.0 a returned
+  future was ignored. On Redis the handler
   sees the message again, so make it idempotent; to contain a failure instead, catch it in the
   handler and answer `failure(...)`, which also tells the peer.
 
@@ -178,7 +179,8 @@ see [Restart and failover semantics](#restart-and-failover-semantics).
 **Do not block on these futures in a handler if the target may be on another node.** On Redis,
 `dialogue.request(...).join()` in a `@DialogueHandler` always times out when the other agent is on
 another node, because the handler holds the loop that would read the reply. It passes in memory and
-on one node. Chain on the future and return: see
+on one node. Returning the chain does not help, because the loop waits for it too. Chain on the future
+in a `void` handler: see
 [One loop per node](adapters/redis.md#one-loop-per-node).
 
 ### 3. Contract-Net (Multi-Party Negotiation)

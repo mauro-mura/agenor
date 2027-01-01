@@ -303,3 +303,28 @@ this ADR makes.
 **What is not decided:** whether the loop should stop waiting. Reading on while a handler runs would
 end this, and would have to answer for per-stream order and for the backpressure this ADR chose.
 That needs its own decision, and something being built that needs it.
+
+---
+
+## Amendment (2027-01-01) — the dialogue lane waits for a returned future
+
+The amendment of 2026-10-13 gave the dialogue lane half of what the other lane had. An
+`@AgenorMessageHandler` may return a `CompletionStage`, and the mailbox waits for it.
+`DialogueHandlerRegistry` invoked a `@DialogueHandler` and discarded what it returned: the signature
+was accepted, the message was acknowledged when the method returned, and a later failure reached no
+log and no queue. The bound on concurrent handlers (D-2) did not count the work, and an orderly stop
+did not wait for it. `docs/messaging.md` recommended the form without saying that only one of the two
+annotations honoured it.
+
+**What changes.** `DialogueHandlerRegistry.dispatch` starts every matching handler, then waits for
+the stages they returned. A stage that fails counts as the handler throwing what it failed with, so
+redelivery, the dead letter and the suppressed failures work as they did. The wait blocks the virtual
+thread the mailbox already gives each message, so no signature changes.
+
+**The cost is the one the amendment of 2026-11-05 names.** On Redis, a `@DialogueHandler` that returns
+a chain waiting for an agent on another node now holds the loop that would read the reply, and times
+out. It used to work, because it was outside the guarantees. Chaining in a `void` handler still is,
+and still works.
+
+`DialogueHandlerFailureTest` and `DialogueHandlerReturnedFutureTest` hold the in-memory cases;
+`MailboxDeliverySemanticsIT`, `DialogueReplyDuringStopIT` and `SerialNodeConsumerIT` the Redis ones.

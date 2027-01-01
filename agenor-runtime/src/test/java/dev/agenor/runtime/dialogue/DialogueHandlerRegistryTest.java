@@ -6,6 +6,8 @@ import dev.agenor.core.dialogue.Performative;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -228,6 +230,94 @@ class DialogueHandlerRegistryTest {
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("query")
             .hasCauseExactlyInstanceOf(java.io.IOException.class);
+    }
+
+    @Test
+    void shouldTreatAFailedFutureLikeAThrownException() {
+        var handler = new FailingLaterHandlers();
+        registry.scan(handler);
+
+        assertThatThrownBy(() -> registry.dispatch(DialogueMessage.builder()
+            .senderId("sender")
+            .performative(Performative.INFORM)
+            .build()))
+            .as("the handler's own exception, not the CompletionException around it")
+            .isExactlyInstanceOf(IllegalStateException.class)
+            .hasMessage("first failed later")
+            .satisfies(e -> assertThat(e.getSuppressed())
+                .singleElement()
+                .extracting(Throwable::getMessage)
+                .isEqualTo("second failed"));
+    }
+
+    @Test
+    void shouldStartEveryMatchingHandlerBeforeWaitingForAReturnedFuture() {
+        // The second handler completes what the first one returned: waiting on each in turn
+        // would never get there
+        var handler = new DependentHandlers();
+        registry.scan(handler);
+
+        assertThat(registry.dispatch(DialogueMessage.builder()
+            .senderId("sender")
+            .performative(Performative.INFORM)
+            .build())).isTrue();
+        assertThat(handler.gate).isCompleted();
+    }
+
+    @Test
+    void shouldReportOneFailureWhenTwoHandlersReturnTheSameFuture() {
+        registry.scan(new SharedFutureHandlers());
+
+        assertThatThrownBy(() -> registry.dispatch(DialogueMessage.builder()
+            .senderId("sender")
+            .performative(Performative.INFORM)
+            .build()))
+            .isExactlyInstanceOf(IllegalStateException.class)
+            .hasMessage("shared failure")
+            .hasNoSuppressedExceptions();
+    }
+
+    static class SharedFutureHandlers {
+        private final CompletableFuture<Void> shared =
+            CompletableFuture.failedFuture(new IllegalStateException("shared failure"));
+
+        @DialogueHandler(performatives = Performative.INFORM)
+        public CompletableFuture<Void> first(DialogueMessage msg) {
+            return shared;
+        }
+
+        @DialogueHandler(performatives = Performative.INFORM)
+        public CompletableFuture<Void> second(DialogueMessage msg) {
+            return shared;
+        }
+    }
+
+    static class FailingLaterHandlers {
+        @DialogueHandler(performatives = Performative.INFORM, priority = 10)
+        public CompletableFuture<Void> first(DialogueMessage msg) {
+            return CompletableFuture.runAsync(() -> {
+                throw new IllegalStateException("first failed later");
+            }, CompletableFuture.delayedExecutor(50, TimeUnit.MILLISECONDS));
+        }
+
+        @DialogueHandler(performatives = Performative.INFORM, priority = 1)
+        public void second(DialogueMessage msg) {
+            throw new IllegalArgumentException("second failed");
+        }
+    }
+
+    static class DependentHandlers {
+        final CompletableFuture<Void> gate = new CompletableFuture<>();
+
+        @DialogueHandler(performatives = Performative.INFORM, priority = 10)
+        public CompletableFuture<Void> waits(DialogueMessage msg) {
+            return gate.orTimeout(5, TimeUnit.SECONDS);
+        }
+
+        @DialogueHandler(performatives = Performative.INFORM, priority = 1)
+        public void opens(DialogueMessage msg) {
+            gate.complete(null);
+        }
     }
 
     static class ThrowingHandler {

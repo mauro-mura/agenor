@@ -141,7 +141,19 @@ class SerialNodeConsumerIT {
     }
 
     @Test
-    @DisplayName("a @DialogueHandler that chains and returns releases the loop, and gets the reply")
+    @DisplayName("nor does it in a @DialogueHandler, whose returned future is waited for since 0.45.0")
+    void dialogueHandlerReturningTheChainCannotReceiveAReplyEither() {
+        var coordinator = new ChainingCoordinator();
+        node1.registerAgent(coordinator);
+        node2.registerAgent(new Worker());
+        start();
+
+        assertThat(client.ask("coordinator").performative()).isEqualTo(Performative.FAILURE);
+        assertThat(coordinator.innerFailure.get()).isInstanceOf(TimeoutException.class);
+    }
+
+    @Test
+    @DisplayName("a @DialogueHandler that chains and returns void releases the loop, and gets the reply")
     void handlerThatChainsAndReturnsReceivesTheReply() {
         node1.registerAgent(new CallbackCoordinator());
         node2.registerAgent(new Worker());
@@ -322,6 +334,26 @@ class SerialNodeConsumerIT {
                 innerFailure.set(unwrap(e));
                 dialogue.failure(message, "the worker did not answer").join();
             }
+        }
+    }
+
+    /** {@link CallbackCoordinator} with the chain returned instead of left behind. */
+    static class ChainingCoordinator extends BaseAgent {
+        final DialogueCapability dialogue = new DialogueCapability(this);
+        final AtomicReference<Throwable> innerFailure = new AtomicReference<>();
+
+        ChainingCoordinator() {
+            super("coordinator", "Coordinator");
+        }
+
+        @DialogueHandler(performatives = Performative.REQUEST)
+        public CompletableFuture<Void> onRequest(DialogueMessage message) {
+            return dialogue.request("worker", "part", INNER_TIMEOUT)
+                    .thenCompose(reply -> dialogue.inform(message, "ok"))
+                    .exceptionallyCompose(failure -> {
+                        innerFailure.set(unwrap(failure));
+                        return dialogue.failure(message, "the worker did not answer");
+                    });
         }
     }
 

@@ -181,7 +181,9 @@ rather than retried, catch it in the handler, where the decision is visible.
 handler *returns*, so a handler that starts an LLM call or a database write and returns `void`
 is finished as far as the framework is concerned: the message is acknowledged immediately, a
 later failure in the chain is invisible, and the work does not count against the 64. Declare the
-handler as returning `CompletableFuture<Void>` and return the chain instead. The one chain not to
+handler as returning `CompletableFuture<Void>` and return the chain instead. This holds for an
+`@AgenorMessageHandler` and, since 0.45.0, for a `@DialogueHandler`, whose returned future was
+ignored before: the message counted as handled and a failure was not even logged. The one chain not to
 return is one waiting for a reply from an agent on another Redis node, which
 [can only time out](adapters/redis.md#one-loop-per-node).
 
@@ -256,8 +258,8 @@ AgenorRuntime.builder()
         .build();
 ```
 
-How a handler fails decides what `reason()` says. A `@DialogueHandler` that throws is recorded
-with its own exception. An `@AgenorMessageHandler` that throws is recorded with a wrapper,
+How a handler fails decides what `reason()` says. A `@DialogueHandler` that throws, or
+returns a future that fails, is recorded with its own exception. An `@AgenorMessageHandler` that throws is recorded with a wrapper,
 `RuntimeException: Error executing message handler: <method>`, and the real cause is nested out of
 sight. To get the cause into the dead letter from a topic or direct handler, return
 `CompletableFuture.failedFuture(e)` instead of throwing. A failure carried by a returned stage is

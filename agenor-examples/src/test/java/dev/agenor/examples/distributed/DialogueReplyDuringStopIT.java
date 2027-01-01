@@ -20,6 +20,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -73,6 +74,16 @@ class DialogueReplyDuringStopIT {
     @Test
     @DisplayName("the handler's INFORM reaches the requester, and nothing is left pending")
     void aReplySentWhileStoppingReachesTheRequester() throws Exception {
+        stopWhileHandling(new SlowWorker());
+    }
+
+    @Test
+    @DisplayName("so does the INFORM at the end of the future a handler returned")
+    void aReplySentFromAReturnedFutureReachesTheRequester() throws Exception {
+        stopWhileHandling(new SlowAsyncWorker());
+    }
+
+    private void stopWhileHandling(Worker worker) throws Exception {
         var redisUri = "redis://" + valkey.getHost() + ":" + valkey.getMappedPort(6379);
         var directory = new InMemoryAgentDirectory();
         askerFactory = RedisMessagingFactory.builder()
@@ -92,13 +103,12 @@ class DialogueReplyDuringStopIT {
 
         var asker = new Asker();
         askerRuntime.registerAgent(asker);
-        var worker = new SlowWorker();
         workerRuntime.registerAgent(worker);
         askerRuntime.start().join();
         workerRuntime.start().join();
 
         // A request reaches the worker, whose handler is still working when its runtime stops
-        var reply = asker.dialogue.request(SlowWorker.ID, "convert this", Duration.ofSeconds(15));
+        var reply = asker.dialogue.request(Worker.ID, "convert this", Duration.ofSeconds(15));
         assertThat(worker.handling.await(10, TimeUnit.SECONDS)).as("handler started").isTrue();
         var stopStarted = Instant.now();
         workerRuntime.stop().join();
@@ -120,16 +130,19 @@ class DialogueReplyDuringStopIT {
         }
     }
 
-    static class SlowWorker extends BaseAgent {
+    abstract static class Worker extends BaseAgent {
         static final String ID = "slow-worker";
 
         final DialogueCapability dialogue = new DialogueCapability(this);
         final CountDownLatch handling = new CountDownLatch(1);
         final AtomicReference<Throwable> replyFailure = new AtomicReference<>();
 
-        SlowWorker() {
+        Worker() {
             super(ID, "Slow Worker");
         }
+    }
+
+    static class SlowWorker extends Worker {
 
         @DialogueHandler(performatives = Performative.REQUEST)
         public void onRequest(DialogueMessage request) throws InterruptedException {
@@ -141,6 +154,20 @@ class DialogueReplyDuringStopIT {
                 replyFailure.set(e);
                 throw e;
             }
+        }
+    }
+
+    /** Returns at once; the work and the reply are in the future it returns. */
+    static class SlowAsyncWorker extends Worker {
+
+        @DialogueHandler(performatives = Performative.REQUEST)
+        public CompletableFuture<Void> onRequest(DialogueMessage request) {
+            handling.countDown();
+            return CompletableFuture
+                    .runAsync(() -> { },
+                            CompletableFuture.delayedExecutor(HANDLING.toMillis(), TimeUnit.MILLISECONDS))
+                    .thenCompose(ignored -> dialogue.inform(request, "converted"))
+                    .whenComplete((ignored, failure) -> replyFailure.set(failure));
         }
     }
 }

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **BREAKING: the future a `@DialogueHandler` returns is waited for.** It was ignored: the message
+  counted as handled when the method returned, and a later failure was not redelivered, dead-lettered
+  or logged, on any transport. It is now treated as an `@AgenorMessageHandler`'s is. The work also
+  counts against `maxConcurrentHandlers`, and an orderly stop waits for it, up to five seconds. See
+  ADR-033, amendment 2027-01-01.
+  Migration: a handler that returns `void` is unaffected. On Redis, one that returns a chain waiting
+  for a reply from an agent on another node now times out: make it `void` and answer from the chain,
+  as `docs/adapters/redis.md` § One loop per node shows.
+
 ## [0.44.0] - 2026-12-27
 
 ### Removed

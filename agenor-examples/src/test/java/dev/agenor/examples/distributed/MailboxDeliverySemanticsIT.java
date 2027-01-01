@@ -38,8 +38,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Since 0.32.0 {@code MessageDispatcherContractTests} covers dead-lettering on both
  * transports, and that is where the cross-transport question now lives. What stays here is the
  * half it still cannot reach: that the chain survives passing <em>through a mailbox</em>, and
- * through an {@code @AgenorMessageHandler} that fails either by throwing or by returning a
- * failed future, or through a {@code @DialogueHandler} that throws.
+ * through an {@code @AgenorMessageHandler} or a {@code @DialogueHandler} that fails, either by
+ * throwing or by returning a failed future.
  *
  * <p>Before ADR-033 this failed. {@code BaseAgent} handed the consumer loop
  * {@code MessageHandler.sync(box::offer)}, which returned as soon as the message was queued,
@@ -75,6 +75,7 @@ class MailboxDeliverySemanticsIT {
     private FailingAgent agent;
     private AsyncFailingAgent asyncAgent;
     private DialogueFailingAgent dialogueAgent;
+    private DialogueFailingLaterAgent asyncDialogueAgent;
 
     @BeforeEach
     void setUp() {
@@ -107,12 +108,15 @@ class MailboxDeliverySemanticsIT {
         receiver.registerAgent(asyncAgent);
         dialogueAgent = new DialogueFailingAgent();
         receiver.registerAgent(dialogueAgent);
+        asyncDialogueAgent = new DialogueFailingLaterAgent();
+        receiver.registerAgent(asyncDialogueAgent);
 
         sender.start().join();
         receiver.start().join();
         awaitResolvable("always-fails");
         awaitResolvable("fails-later");
         awaitResolvable("dialogue-fails");
+        awaitResolvable("dialogue-fails-later");
 
     }
 
@@ -221,6 +225,36 @@ class MailboxDeliverySemanticsIT {
                 });
     }
 
+    @Test
+    @DisplayName("a @DialogueHandler whose returned future fails is redelivered, then dead-lettered")
+    void dialogueHandlerReturningFailedFutureIsRedeliveredThenDeadLettered() {
+        var deadLetters = receiverFactory.deadLetterQueue();
+
+        var request = DialogueMessage.builder()
+                .conversationId("conv-dialogue-fails-later")
+                .senderId("coordinator")
+                .receiverId("dialogue-fails-later")
+                .performative(Performative.REQUEST)
+                .content("this will fail after the method returns")
+                .build()
+                .toMessage();
+        sender.getMessageDispatcher().sendTo(request);
+
+        // The control: the request crossed the transport, so what follows is about its outcome
+        awaitUntil(() -> asyncDialogueAgent.attempts.get() > 0);
+
+        awaitUntil(() -> deadLetters.recent(10).stream()
+                .anyMatch(dl -> request.id().equals(dl.message().id())));
+
+        assertThat(asyncDialogueAgent.attempts.get()).isGreaterThan(1);
+        assertThat(deadLetters.recent(10))
+                .anySatisfy(dl -> {
+                    assertThat(dl.message().id()).isEqualTo(request.id());
+                    assertThat(dl.recipientId()).isEqualTo("dialogue-fails-later");
+                    assertThat(dl.reason()).contains("dialogue handler failed later");
+                });
+    }
+
     private void awaitUntil(java.util.function.BooleanSupplier condition) {
         var deadline = Instant.now().plus(TIMEOUT);
         while (Instant.now().isBefore(deadline)) {
@@ -304,6 +338,25 @@ class MailboxDeliverySemanticsIT {
         public void handleRequest(DialogueMessage message) {
             attempts.incrementAndGet();
             throw new IllegalStateException("dialogue handler failed on purpose: " + message.id());
+        }
+    }
+
+    /** The dialogue lane's counterpart of {@link AsyncFailingAgent}. */
+    static class DialogueFailingLaterAgent extends BaseAgent {
+
+        final DialogueCapability dialogue = new DialogueCapability(this);
+        final AtomicInteger attempts = new AtomicInteger();
+
+        DialogueFailingLaterAgent() {
+            super("dialogue-fails-later", "Dialogue Fails Later");
+        }
+
+        @DialogueHandler(performatives = Performative.REQUEST)
+        public CompletableFuture<Void> handleRequest(DialogueMessage message) {
+            attempts.incrementAndGet();
+            return CompletableFuture.supplyAsync(() -> {
+                throw new IllegalStateException("dialogue handler failed later on purpose: " + message.id());
+            });
         }
     }
 }
