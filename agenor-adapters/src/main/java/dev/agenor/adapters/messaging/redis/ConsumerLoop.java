@@ -372,7 +372,7 @@ final class ConsumerLoop {
             try (var scope = span.makeCurrent()) {
                 handler.handle(msg).join();
                 span.setStatus(SpanStatus.OK);
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 span.recordException(e).setStatus(SpanStatus.ERROR);
                 throw e;
             } finally {
@@ -381,7 +381,9 @@ final class ConsumerLoop {
 
             deliveryAttempts.remove(entryId);
             lastFailure.remove(entryId);
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            // Throwable, not Exception: an Error a handler throws directly would otherwise end
+            // this thread, and with it all reading from the stream, without a word in the log.
             var cause = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
             var detail = cause.getMessage();
             lastFailure.put(entryId, cause.getClass().getSimpleName()

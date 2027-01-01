@@ -273,7 +273,10 @@ public final class DefaultAgentMailbox implements AgentMailbox {
                 handler.handle(message).join();
                 span.setStatus(SpanStatus.OK);
                 envelope.outcome().complete(null);
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                // Throwable, not Exception: a transport waits on this outcome, and on Redis the
+                // one loop that reads for the whole node does. An Error that left it open, such
+                // as a class missing at runtime, stopped every agent there for good.
                 span.recordException(e).setStatus(SpanStatus.ERROR);
                 log.error("Handler failed for message {} on agent '{}': {}",
                         message.id(), agentId, e.getMessage(), e);

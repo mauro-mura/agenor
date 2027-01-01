@@ -205,6 +205,65 @@ public interface MessageDispatcherContractTests {
         assertThat(recorded.get().reason()).contains("receiver exploded");
     }
 
+    /**
+     * An {@link Error} is a failed handler too: a class missing at runtime is the ordinary one.
+     * The second message is the other half of the case. A consumer that reads for a whole topic
+     * must survive the first.
+     */
+    @Test
+    @DisplayName("[Dispatcher] a topic handler that throws an Error is dead-lettered, and delivery goes on")
+    default void publish_handlerThrowsError_deadLettersAndGoesOn() throws Exception {
+        var dispatcher = createDispatcher();
+        var next = new CountDownLatch(1);
+        dispatcher.subscribeTopic("orders.error", msg -> {
+            if ("next".equals(msg.content())) {
+                next.countDown();
+                return CompletableFuture.completedFuture(null);
+            }
+            throw new NoClassDefFoundError("topic handler exploded");
+        });
+
+        var msg = Message.builder().topic("orders.error").content("payload").build();
+        dispatcher.publish(msg).join();
+        dispatcher.publish(Message.builder().topic("orders.error").content("next").build()).join();
+
+        assertThat(next.await(5, TimeUnit.SECONDS)).as("the next message is delivered").isTrue();
+        var recorded = awaitDeadLetter(msg.id());
+        assertThat(recorded).isPresent();
+        assertThat(recorded.get().reason()).contains("NoClassDefFoundError: topic handler exploded");
+    }
+
+    @Test
+    @DisplayName("[Dispatcher] a direct-message handler that throws an Error is dead-lettered, and delivery goes on")
+    default void sendTo_handlerThrowsError_deadLettersAndGoesOn() throws Exception {
+        var dispatcher = createDispatcher();
+        registerAgent("error-agent");
+        var next = new CountDownLatch(1);
+        dispatcher.subscribeRecipient("error-agent", msg -> {
+            if ("next".equals(msg.content())) {
+                next.countDown();
+                return CompletableFuture.completedFuture(null);
+            }
+            throw new NoClassDefFoundError("receiver exploded");
+        });
+
+        var msg = Message.builder().topic("task").receiverId("error-agent").content("payload").build();
+        // The failure may reach the sender through the future, never as a throw from sendTo
+        var sent = dispatcher.sendTo(msg);
+        try {
+            sent.join();
+        } catch (Exception expectedOnSomeBackends) {
+            // ignored on purpose - see sendTo_handlerThrows_deadLetters
+        }
+        dispatcher.sendTo(Message.builder()
+                .topic("task").receiverId("error-agent").content("next").build()).join();
+
+        assertThat(next.await(5, TimeUnit.SECONDS)).as("the next message is delivered").isTrue();
+        var recorded = awaitDeadLetter(msg.id());
+        assertThat(recorded).isPresent();
+        assertThat(recorded.get().reason()).contains("NoClassDefFoundError: receiver exploded");
+    }
+
     // A direct message to a *registered but unsubscribed* agent is deliberately not a case
     // here, and the attempt to make it one is why. In memory the message has nowhere to go and
     // no second chance, so it is dead-lettered - see InMemoryDispatcherDeadLetterTest. On Redis

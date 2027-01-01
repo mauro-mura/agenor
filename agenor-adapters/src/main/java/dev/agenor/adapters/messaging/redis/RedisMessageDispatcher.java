@@ -337,7 +337,7 @@ public final class RedisMessageDispatcher implements MessageDispatcher, LocalEnd
         for (var handler : handlers) {
             try {
                 futures.add(handler.handle(msg));
-            } catch (RuntimeException e) {
+            } catch (Throwable e) { // an Error fails the future too, not the caller of sendTo
                 futures.add(CompletableFuture.failedFuture(e));
             }
         }
