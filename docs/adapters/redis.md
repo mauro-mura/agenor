@@ -218,12 +218,13 @@ answered.
 |---|---|
 | `dialogue.request(...).join()` in a `@DialogueHandler` | **Times out** |
 | `@AgenorMessageHandler` returning the chain that awaits the reply | **Times out**: the loop waits for the returned future too |
-| `@DialogueHandler` that chains on the future and returns | Gets the reply |
+| `@DialogueHandler` returning the chain that awaits the reply | **Times out**, for the same reason, since 0.45.0. Before, the returned future was ignored |
+| `void` `@DialogueHandler` that chains on the future | Gets the reply |
 | Either form, in a handler for a **topic** message | Gets the reply: each topic has its own loop, and replies come in on the node's |
 | Either form, when both agents are on **this** node | Gets the reply: the local fast path does not use the loop |
 
-So when a handler for a direct message has to ask another node, chain and return, and answer from
-the chain:
+So when a handler for a direct message has to ask another node, chain in a `void`
+method, and answer from the chain:
 
 ```java
 @DialogueHandler(performatives = Performative.REQUEST)

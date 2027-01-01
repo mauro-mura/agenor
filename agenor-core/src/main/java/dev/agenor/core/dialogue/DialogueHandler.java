@@ -25,6 +25,11 @@ import java.lang.annotation.Target;
  * }
  * }</pre>
  *
+ * <p>A handler whose work is not done when the method returns, such as one that chains on an LLM
+ * call, returns a {@link java.util.concurrent.CompletionStage} and the message is handled when
+ * the stage completes. Since 0.45.0; before, the stage was ignored. A handler that returns
+ * {@code void} is done when the method returns, whatever it has started.
+ *
  * @since 0.5.0
  */
 @Target(ElementType.METHOD)

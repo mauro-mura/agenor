@@ -14,8 +14,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Registry for dialogue message handlers discovered from @DialogueHandler annotations.
@@ -91,9 +94,12 @@ public class DialogueHandlerRegistry {
         // Rethrows what the handler threw, not the reflective wrapper: InvocationTargetException
         // has no message of its own, so logging it read "...: null", and a dead letter
         // recording it would name the wrapper instead of the failure.
-        Consumer<DialogueMessage> invoker = msg -> {
+        Function<DialogueMessage, CompletableFuture<?>> invoker = msg -> {
             try {
-                method.invoke(target, msg);
+                // A handler that returns a stage is still running: dispatch() waits for it
+                return method.invoke(target, msg) instanceof CompletionStage<?> stage
+                    ? stage.toCompletableFuture()
+                    : CompletableFuture.completedFuture(null);
             } catch (InvocationTargetException e) {
                 throw unchecked(method, e.getCause());
             } catch (IllegalAccessException e) {
@@ -133,12 +139,32 @@ public class DialogueHandlerRegistry {
         if (cause instanceof Error error) {
             throw error;
         }
+        return wrapped(method.getName(), cause);
+    }
+
+    /** What a returned stage failed with, without the {@link CompletionException} around it. */
+    private static RuntimeException stageFailure(String handlerName, CompletionException e) {
+        var cause = e.getCause();
+        if (cause == null) {
+            return e;
+        }
+        return cause instanceof RuntimeException runtime ? runtime : wrapped(handlerName, cause);
+    }
+
+    private static RuntimeException wrapped(String handlerName, Throwable cause) {
         return new IllegalStateException(
-            "@DialogueHandler " + method.getName() + " failed: " + cause, cause);
+            "@DialogueHandler " + handlerName + " failed: " + cause, cause);
     }
 
     /**
-     * Dispatches a message to matching handlers.
+     * Dispatches a message to matching handlers, and returns when they are done.
+     *
+     * <p>A handler that returns a {@link CompletionStage} is done when the stage completes, not
+     * when the method returns. Every matching handler is started, in priority order, before any
+     * stage is waited for. The wait blocks the calling thread, which for a message that came
+     * through an agent's mailbox is a virtual thread of its own. That wait is what puts
+     * asynchronous work inside ADR-033: its failure reaches the transport, it counts against the
+     * mailbox's bound on concurrent handlers, and an orderly stop waits for it.
      *
      * <p>Every matching handler runs even when an earlier one fails, but a failure is not
      * swallowed: the first is rethrown with the rest attached as suppressed, so the mailbox can
@@ -156,16 +182,29 @@ public class DialogueHandlerRegistry {
             return false;
         }
 
-        RuntimeException failure = null;
+        List<CompletableFuture<?>> running = new ArrayList<>(matching.size());
         for (HandlerEntry handler : matching) {
             try {
-                handler.invoker.accept(message);
+                running.add(handler.invoker.apply(message));
             } catch (RuntimeException e) {
+                running.add(CompletableFuture.failedFuture(e));
+            }
+        }
+
+        RuntimeException failure = null;
+        for (int i = 0; i < matching.size(); i++) {
+            HandlerEntry handler = matching.get(i);
+            try {
+                running.get(i).join();
+            } catch (RuntimeException thrown) {
+                RuntimeException e = thrown instanceof CompletionException completion
+                    ? stageFailure(handler.name, completion)
+                    : thrown;
                 log.error("@DialogueHandler {} failed on {} from {}: {}",
                     handler.name, message.performative(), message.senderId(), e.toString(), e);
                 if (failure == null) {
                     failure = e;
-                } else {
+                } else if (failure != e) { // two handlers may return the same future
                     failure.addSuppressed(e);
                 }
             }
@@ -227,6 +266,6 @@ public class DialogueHandlerRegistry {
         Set<Performative> performatives,
         String protocol,
         int priority,
-        Consumer<DialogueMessage> invoker
+        Function<DialogueMessage, CompletableFuture<?>> invoker
     ) {}
 }
