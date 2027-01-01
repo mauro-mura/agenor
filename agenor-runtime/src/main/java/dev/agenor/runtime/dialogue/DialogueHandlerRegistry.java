@@ -91,7 +91,7 @@ public class DialogueHandlerRegistry {
 
         String protocol = annotation.protocol().isEmpty() ? null : annotation.protocol();
 
-        // Rethrows what the handler threw, not the reflective wrapper: InvocationTargetException
+        // Fails with what the handler threw, not the reflective wrapper: InvocationTargetException
         // has no message of its own, so logging it read "...: null", and a dead letter
         // recording it would name the wrapper instead of the failure.
         Function<DialogueMessage, CompletableFuture<?>> invoker = msg -> {
@@ -101,10 +101,10 @@ public class DialogueHandlerRegistry {
                     ? stage.toCompletableFuture()
                     : CompletableFuture.completedFuture(null);
             } catch (InvocationTargetException e) {
-                throw unchecked(method, e.getCause());
-            } catch (IllegalAccessException e) {
-                throw new IllegalStateException(
-                    "Cannot invoke @DialogueHandler " + method.getName(), e);
+                return CompletableFuture.failedFuture(e.getCause());
+            } catch (IllegalAccessException | RuntimeException e) {
+                return CompletableFuture.failedFuture(new IllegalStateException(
+                    "Cannot invoke @DialogueHandler " + method.getName(), e));
             }
         };
 
@@ -132,27 +132,18 @@ public class DialogueHandlerRegistry {
             method.getName(), performatives, protocol);
     }
 
-    private static RuntimeException unchecked(Method method, Throwable cause) {
-        if (cause instanceof RuntimeException runtime) {
-            return runtime;
+    /**
+     * What a handler failed with, without the {@link CompletionException} a future adds.
+     *
+     * <p>A checked exception is wrapped, and so is an {@link Error}: rethrown as it is, it would
+     * skip the handlers still to run and every {@code catch (Exception)} on the way out.
+     */
+    private static RuntimeException failureOf(String handlerName, RuntimeException thrown) {
+        if (!(thrown instanceof CompletionException) || thrown.getCause() == null) {
+            return thrown;
         }
-        if (cause instanceof Error error) {
-            throw error;
-        }
-        return wrapped(method.getName(), cause);
-    }
-
-    /** What a returned stage failed with, without the {@link CompletionException} around it. */
-    private static RuntimeException stageFailure(String handlerName, CompletionException e) {
-        var cause = e.getCause();
-        if (cause == null) {
-            return e;
-        }
-        return cause instanceof RuntimeException runtime ? runtime : wrapped(handlerName, cause);
-    }
-
-    private static RuntimeException wrapped(String handlerName, Throwable cause) {
-        return new IllegalStateException(
+        var cause = thrown.getCause();
+        return cause instanceof RuntimeException runtime ? runtime : new IllegalStateException(
             "@DialogueHandler " + handlerName + " failed: " + cause, cause);
     }
 
@@ -184,11 +175,7 @@ public class DialogueHandlerRegistry {
 
         List<CompletableFuture<?>> running = new ArrayList<>(matching.size());
         for (HandlerEntry handler : matching) {
-            try {
-                running.add(handler.invoker.apply(message));
-            } catch (RuntimeException e) {
-                running.add(CompletableFuture.failedFuture(e));
-            }
+            running.add(handler.invoker.apply(message));
         }
 
         RuntimeException failure = null;
@@ -197,9 +184,7 @@ public class DialogueHandlerRegistry {
             try {
                 running.get(i).join();
             } catch (RuntimeException thrown) {
-                RuntimeException e = thrown instanceof CompletionException completion
-                    ? stageFailure(handler.name, completion)
-                    : thrown;
+                RuntimeException e = failureOf(handler.name, thrown);
                 log.error("@DialogueHandler {} failed on {} from {}: {}",
                     handler.name, message.performative(), message.senderId(), e.toString(), e);
                 if (failure == null) {

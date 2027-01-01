@@ -319,7 +319,7 @@ public class InMemoryMessageDispatcher implements MessageDispatcher, FilterableS
             Thread.startVirtualThread(() -> {
                 try {
                     handler.handle(msg).join();
-                } catch (Exception e) {
+                } catch (Throwable e) { // an Error is a failed handler too
                     log.error("Error handling topic '{}' message {}: {}", topic, msg.id(), e.getMessage(), e);
                     deadLetter(msg, null, e);
                 }
@@ -353,7 +353,7 @@ public class InMemoryMessageDispatcher implements MessageDispatcher, FilterableS
             Thread.startVirtualThread(() -> {
                 try {
                     handler.handle(msg).join();
-                } catch (Exception e) {
+                } catch (Throwable e) { // an Error is a failed handler too
                     log.error("Error handling direct message for agent '{}': {}", agentId, e.getMessage(), e);
                     deadLetter(msg, agentId, e);
                 }
@@ -367,7 +367,7 @@ public class InMemoryMessageDispatcher implements MessageDispatcher, FilterableS
                 Thread.startVirtualThread(() -> {
                     try {
                         entry.handler().handle(msg).join();
-                    } catch (Exception e) {
+                    } catch (Throwable e) {
                         log.error("Error handling message {} via predicate subscription: {}",
                                 msg.id(), e.getMessage(), e);
                         deadLetter(msg, null, e);

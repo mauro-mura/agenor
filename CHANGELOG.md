@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for a reply from an agent on another node now times out: make it `void` and answer from the chain,
   as `docs/adapters/redis.md` § One loop per node shows.
 
+- **A handler that throws an `Error` no longer stops its Redis node.** The mailbox and both
+  dispatchers caught `Exception` only. After an `Error`, such as a class missing at runtime, in a
+  `@DialogueHandler` or `onDirectMessage()`, the loop that reads for the node waited for good, and no
+  agent there received another message. In a handler subscribed on the dispatcher it ended the loop.
+  In memory the message was lost. It is now a failed handler like any other: redelivered where the
+  transport does that, then dead-lettered.
+
 ## [0.44.0] - 2026-12-27
 
 ### Removed

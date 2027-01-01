@@ -277,6 +277,36 @@ class DialogueHandlerRegistryTest {
             .hasNoSuppressedExceptions();
     }
 
+    @Test
+    void shouldWrapAnErrorAndStillRunTheOtherHandlers() {
+        var handler = new ErrorThrowingHandlers();
+        registry.scan(handler);
+
+        assertThatThrownBy(() -> registry.dispatch(DialogueMessage.builder()
+            .senderId("sender")
+            .performative(Performative.INFORM)
+            .build()))
+            .isExactlyInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("first")
+            .hasMessageContaining("NoClassDefFoundError: gone")
+            .hasCauseExactlyInstanceOf(NoClassDefFoundError.class);
+        assertThat(handler.secondCalls.get()).isEqualTo(1);
+    }
+
+    static class ErrorThrowingHandlers {
+        final AtomicInteger secondCalls = new AtomicInteger();
+
+        @DialogueHandler(performatives = Performative.INFORM, priority = 10)
+        public void first(DialogueMessage msg) {
+            throw new NoClassDefFoundError("gone");
+        }
+
+        @DialogueHandler(performatives = Performative.INFORM, priority = 1)
+        public void second(DialogueMessage msg) {
+            secondCalls.incrementAndGet();
+        }
+    }
+
     static class SharedFutureHandlers {
         private final CompletableFuture<Void> shared =
             CompletableFuture.failedFuture(new IllegalStateException("shared failure"));

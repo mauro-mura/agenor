@@ -76,6 +76,7 @@ class MailboxDeliverySemanticsIT {
     private AsyncFailingAgent asyncAgent;
     private DialogueFailingAgent dialogueAgent;
     private DialogueFailingLaterAgent asyncDialogueAgent;
+    private HealthyAgent neighbour;
 
     @BeforeEach
     void setUp() {
@@ -110,6 +111,9 @@ class MailboxDeliverySemanticsIT {
         receiver.registerAgent(dialogueAgent);
         asyncDialogueAgent = new DialogueFailingLaterAgent();
         receiver.registerAgent(asyncDialogueAgent);
+        receiver.registerAgent(new ErrorAgent());
+        neighbour = new HealthyAgent();
+        receiver.registerAgent(neighbour);
 
         sender.start().join();
         receiver.start().join();
@@ -117,6 +121,8 @@ class MailboxDeliverySemanticsIT {
         awaitResolvable("fails-later");
         awaitResolvable("dialogue-fails");
         awaitResolvable("dialogue-fails-later");
+        awaitResolvable("throws-error");
+        awaitResolvable("healthy");
 
     }
 
@@ -255,15 +261,58 @@ class MailboxDeliverySemanticsIT {
                 });
     }
 
+    @Test
+    @DisplayName("a @DialogueHandler that throws an Error is dead-lettered, and its node keeps reading")
+    void dialogueHandlerThrowingAnErrorDoesNotStopTheNode() {
+        anErrorDoesNotStopTheNode(DialogueMessage.builder()
+                .conversationId("conv-error")
+                .senderId("coordinator")
+                .receiverId("throws-error")
+                .performative(Performative.REQUEST)
+                .content("this will throw an Error")
+                .build()
+                .toMessage());
+    }
+
+    @Test
+    @DisplayName("so is one thrown by onDirectMessage()")
+    void onDirectMessageThrowingAnErrorDoesNotStopTheNode() {
+        anErrorDoesNotStopTheNode(Message.builder()
+                .senderId("coordinator")
+                .receiverId("throws-error")
+                .content("this will throw an Error")
+                .build());
+    }
+
+    /**
+     * One loop reads the node's stream and waits for each outcome. The mailbox caught only
+     * {@code Exception}, so an {@code Error} left the outcome open and the loop waiting on it
+     * for good: nothing addressed to any agent of the node was delivered again.
+     */
+    private void anErrorDoesNotStopTheNode(Message failing) {
+        sender.getMessageDispatcher().sendTo(failing);
+        sender.getMessageDispatcher().sendTo(Message.builder()
+                .senderId("coordinator").receiverId("healthy").content("still there?").build());
+
+        awaitUntil(() -> neighbour.received.get() > 0, Duration.ofSeconds(10));
+        awaitUntil(() -> receiverFactory.deadLetterQueue().recent(10).stream()
+                .anyMatch(dl -> failing.id().equals(dl.message().id())
+                        && dl.reason().contains("NoClassDefFoundError")));
+    }
+
     private void awaitUntil(java.util.function.BooleanSupplier condition) {
-        var deadline = Instant.now().plus(TIMEOUT);
+        awaitUntil(condition, TIMEOUT);
+    }
+
+    private void awaitUntil(java.util.function.BooleanSupplier condition, Duration timeout) {
+        var deadline = Instant.now().plus(timeout);
         while (Instant.now().isBefore(deadline)) {
             if (condition.getAsBoolean()) {
                 return;
             }
             sleep();
         }
-        throw new AssertionError("condition never became true within " + TIMEOUT);
+        throw new AssertionError("condition never became true within " + timeout);
     }
 
     private void awaitResolvable(String agentId) {
@@ -357,6 +406,40 @@ class MailboxDeliverySemanticsIT {
             return CompletableFuture.supplyAsync(() -> {
                 throw new IllegalStateException("dialogue handler failed later on purpose: " + message.id());
             });
+        }
+    }
+
+    /** Fails on both lanes with what a dependency missing at runtime throws. */
+    static class ErrorAgent extends BaseAgent {
+
+        final DialogueCapability dialogue = new DialogueCapability(this);
+
+        ErrorAgent() {
+            super("throws-error", "Throws Error");
+        }
+
+        @DialogueHandler(performatives = Performative.REQUEST)
+        public void handleRequest(DialogueMessage message) {
+            throw new NoClassDefFoundError("dialogue handler failed on purpose");
+        }
+
+        @Override
+        protected void onDirectMessage(Message message) {
+            throw new NoClassDefFoundError("direct handler failed on purpose");
+        }
+    }
+
+    static class HealthyAgent extends BaseAgent {
+
+        final AtomicInteger received = new AtomicInteger();
+
+        HealthyAgent() {
+            super("healthy", "Healthy");
+        }
+
+        @Override
+        protected void onDirectMessage(Message message) {
+            received.incrementAndGet();
         }
     }
 }

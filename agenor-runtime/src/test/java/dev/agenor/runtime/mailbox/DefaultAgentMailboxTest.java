@@ -12,8 +12,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -90,6 +92,27 @@ class DefaultAgentMailboxTest {
         // Then
         assertThat(mailbox.capacity()).isEqualTo(2);
         assertThat(mailbox.size()).isEqualTo(1);
+    }
+
+    @Test
+    @Timeout(10)
+    @DisplayName("a handler that throws an Error fails the message's outcome, on both lanes")
+    void anErrorFailsTheOutcome() {
+        mailbox = new DefaultAgentMailbox("agent-a", MailboxConfig.defaults(), m -> {
+            throw new NoClassDefFoundError("push");
+        });
+        mailbox.registerDialogueConsumer(m -> {
+            throw new NoClassDefFoundError("dialogue");
+        });
+        mailbox.start();
+
+        // A transport waits on the outcome: one left open holds the Redis loop for the node
+        assertThat(mailbox.offer(plain("x"))).failsWithin(Duration.ofSeconds(2))
+                .withThrowableOfType(ExecutionException.class)
+                .withCauseInstanceOf(NoClassDefFoundError.class);
+        assertThat(mailbox.offer(dialogueMessage("x"))).failsWithin(Duration.ofSeconds(2))
+                .withThrowableOfType(ExecutionException.class)
+                .withCauseInstanceOf(NoClassDefFoundError.class);
     }
 
     @Test
