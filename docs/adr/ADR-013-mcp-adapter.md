@@ -110,7 +110,7 @@ The transitive Reactor dependency is therefore confined to the adapters module.
 
 ## Consequences
 
-- `AgenorMcpClientAdapter` requires a dedicated thread pool for `supplyAsync()` calls (default: `ForkJoinPool.commonPool()`; configurable)
+- `AgenorMcpClientAdapter` requires a dedicated thread pool for `supplyAsync()` calls (default: virtual threads, `ForkJoinPool.commonPool()` until 0.44.0; configurable)
 - `McpClientFactory` performs the MCP handshake (`initialize()`) synchronously at construction time — callers should construct outside hot paths
 - `McpToolRegistry` must handle `ToolListChanged` notifications from the SDK to invalidate its cache immediately
 - **Supported transports (F2 scope): SSE + STDIO** — SSE via `HttpClientSseClientTransport` (remote servers), STDIO via `StdioClientTransport` (local processes, required by the `npx @modelcontextprotocol/server-filesystem` example in T6)

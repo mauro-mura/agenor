@@ -26,11 +26,12 @@ import dev.agenor.core.BehaviorScheduler;
  * {@link ScheduledThreadPoolExecutor}.
  *
  * <p><strong>Platform threads, not virtual ones.</strong> The pool holds
- * {@code threadPoolSize} platform threads — four by default — shared by every behavior of
- * every agent in the runtime, and {@code executeBehavior} calls {@code execute().join()},
- * so a running behavior occupies its thread until it completes. Enough concurrently
- * blocking behaviors will therefore stall the rest of the runtime. Size the pool for the
- * expected concurrency, or keep behaviors non-blocking.
+ * {@code threadPoolSize} platform threads, shared by every behavior of every agent in the
+ * runtime, and {@code executeBehavior} calls {@code execute().join()}, so a running behavior
+ * occupies its thread until it completes. That size is how many behaviors run at once: enough
+ * blocking ones will stall the rest. Size the pool for the expected concurrency, or keep
+ * behaviors non-blocking. {@code AgenorRuntime} takes the size from
+ * {@code agenor.scheduler.threadPoolSize}, 10 unless set; the constructor without one uses four.
  */
 public class SimpleBehaviorScheduler implements BehaviorScheduler {
 
@@ -64,33 +65,46 @@ public class SimpleBehaviorScheduler implements BehaviorScheduler {
         this.eventListener = listener != null ? listener : ConsoleEventListener.noOp();
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Registers the behavior on the caller's thread: the returned future is already complete,
+     * failed if the behavior could not be registered.
+     */
     @Override
     public CompletableFuture<Void> schedule(Behavior behavior) {
-        return CompletableFuture.runAsync(() -> {
-            if (!running.get()) {
-                log.warn("Scheduler not running, cannot schedule behavior: {}", behavior.getBehaviorId());
-                return;
-            }
+        try {
+            register(behavior);
+            return CompletableFuture.completedFuture(null);
+        } catch (Throwable t) {
+            return CompletableFuture.failedFuture(t);
+        }
+    }
 
-            // A composite says how it wants to be driven through SchedulingHint, which exists
-            // because BehaviorType cannot say it: a SequentialBehavior is cyclic or one-shot
-            // depending on whether it carries an interval, and a control-flow composite is
-            // neither. Ask the composite first, so the switch below never answers for a type
-            // that only a composite returns.
-            if (behavior instanceof CompositeBehavior composite) {
-                scheduleComposite(composite);
-                return;
-            }
+    private void register(Behavior behavior) {
+        if (!running.get()) {
+            log.warn("Scheduler not running, cannot schedule behavior: {}", behavior.getBehaviorId());
+            return;
+        }
 
-            switch (behavior.getType()) {
-                case ONE_SHOT -> scheduleOneShot(behavior);
-                case CYCLIC   -> scheduleCyclic(behavior);
-                // A state machine decides its own next step, so the scheduler registers it and
-                // leaves it alone; the owner drives it.
-                case FSM -> log.debug("On-demand behavior registered (not auto-scheduled): {}",
-                        behavior.getBehaviorId());
-            }
-        });
+        // A composite says how it wants to be driven through SchedulingHint, which exists
+        // because BehaviorType cannot say it: a SequentialBehavior is cyclic or one-shot
+        // depending on whether it carries an interval, and a control-flow composite is
+        // neither. Ask the composite first, so the switch below never answers for a type
+        // that only a composite returns.
+        if (behavior instanceof CompositeBehavior composite) {
+            scheduleComposite(composite);
+            return;
+        }
+
+        switch (behavior.getType()) {
+            case ONE_SHOT -> scheduleOneShot(behavior);
+            case CYCLIC   -> scheduleCyclic(behavior);
+            // A state machine decides its own next step, so the scheduler registers it and
+            // leaves it alone; the owner drives it.
+            case FSM -> log.debug("On-demand behavior registered (not auto-scheduled): {}",
+                    behavior.getBehaviorId());
+        }
     }
 
     /**
@@ -160,14 +174,12 @@ public class SimpleBehaviorScheduler implements BehaviorScheduler {
         if (running.compareAndSet(true, false)) {
             log.info("Stopping behavior scheduler");
 
-            return CompletableFuture.runAsync(() -> {
-                // Cancel all scheduled behaviors
-                scheduledBehaviors.values().forEach(future -> future.cancel(false));
-                scheduledBehaviors.clear();
+            // Cancel all scheduled behaviors
+            scheduledBehaviors.values().forEach(future -> future.cancel(false));
+            scheduledBehaviors.clear();
 
-                // Shutdown scheduler
-                scheduler.shutdown();
-            });
+            // Does not wait for the ones already running
+            scheduler.shutdown();
         }
 
         return CompletableFuture.completedFuture(null);

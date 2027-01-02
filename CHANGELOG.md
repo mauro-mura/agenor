@@ -25,6 +25,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   In memory the message was lost. It is now a failed handler like any other: redelivered where the
   transport does that, then dead-lettered.
 
+- **A behavior no longer waits for the common `ForkJoinPool`.** Its action ran there, whatever the
+  size of the scheduler, so anything else blocking that pool kept behaviors from starting. It now has
+  platform threads of its own, and a behavior is registered on the caller's thread. An MCP client
+  built without an executor waits for the server on virtual threads, and no longer holds that pool.
+  Over HTTP the answer still passes through it, inside the JDK's `HttpClient`. The children of a
+  `ParallelBehavior` all run at once: a hundred that block take a hundred threads.
+
+- **`agenor.scheduler.threadPoolSize` has an effect.** The runtime ignored it and always used four
+  threads. It now uses the configured number, 10 by default as documented, so an application that does
+  not set it runs up to ten behaviors at once instead of four. A negative value is refused at
+  startup.
+
 ## [0.44.0] - 2026-12-27
 
 ### Removed

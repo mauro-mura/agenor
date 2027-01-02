@@ -21,8 +21,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -42,6 +45,8 @@ class McpClientFactoryStreamableHttpTest {
     private final Set<String> sessions = ConcurrentHashMap.newKeySet();
     private final Set<String> requestedUris = ConcurrentHashMap.newKeySet();
     private final AtomicInteger sessionCount = new AtomicInteger();
+    private final Semaphore silentCalls = new Semaphore(0);
+    private final CountDownLatch answerSilentCalls = new CountDownLatch(1);
     private ExecutorService threads;
     private HttpServer server;
 
@@ -68,6 +73,24 @@ class McpClientFactoryStreamableHttpTest {
         }
 
         assertThat(requestedUris).containsExactly("/tools/v1/mcp?team=a%20b");
+    }
+
+    /** A call blocks its thread until the server answers, and the common pool belongs to everyone. */
+    @Test
+    void callsWaitingForASilentServerLeaveTheCommonPoolFree() throws Exception {
+        int calls = ForkJoinPool.getCommonPoolParallelism();
+        try (var client = McpClientFactory.fromStreamableHttp(url("/mcp"))) {
+            for (int i = 0; i < calls; i++) {
+                client.callTool("silent", Map.of());
+            }
+            assertThat(silentCalls.tryAcquire(calls, 10, TimeUnit.SECONDS)).as("every call is waiting").isTrue();
+
+            var other = new CountDownLatch(1);
+            ForkJoinPool.commonPool().execute(other::countDown);
+            assertThat(other.await(2, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            answerSilentCalls.countDown();
+        }
     }
 
     /** A server that restarts forgets its sessions: one call fails, the next opens a new session. */
@@ -104,6 +127,14 @@ class McpClientFactoryStreamableHttpTest {
                 .hasMessageContaining(url);
     }
 
+    private void awaitTheEndOfTheTest() {
+        try {
+            answerSilentCalls.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private String url(String pathAndQuery) {
         return "http://localhost:" + server.getAddress().getPort() + pathAndQuery;
     }
@@ -130,6 +161,10 @@ class McpClientFactoryStreamableHttpTest {
                 reply(exchange, request, """
                         {"tools": [{"name": "echo", "inputSchema": {"type": "object"}}]}""");
             } else if ("tools/call".equals(method)) {
+                if ("silent".equals(request.path("params").path("name").asText())) {
+                    silentCalls.release();
+                    awaitTheEndOfTheTest();
+                }
                 reply(exchange, request, """
                         {"content": [], "structuredContent": {"temperature": 21, "unit": "C"}}""");
             } else {

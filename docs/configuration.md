@@ -100,7 +100,7 @@ agenor:
 
   scheduler:
     provider: simple               # default: simple
-    threadPoolSize: 10             # default: 10
+    threadPoolSize: 10             # default: 10; how many scheduled behaviors run at once
     properties: {}                 # optional provider-specific properties
 ```
 

@@ -12,6 +12,7 @@ import dev.agenor.core.config.ConfigurationException;
 import dev.agenor.core.llm.LLMMemoryAware;
 import dev.agenor.core.memory.llm.LLMMemoryManager;
 import dev.agenor.runtime.agent.BaseAgent;
+import dev.agenor.runtime.behavior.OneShotBehavior;
 import dev.agenor.runtime.deadletter.InMemoryDeadLetterQueue;
 import dev.agenor.runtime.directory.InMemoryAgentDirectory;
 import dev.agenor.runtime.messaging.InMemoryMessageDispatcher;
@@ -251,6 +252,65 @@ class AgenorRuntimeTest {
         SimpleBehaviorScheduler scheduler = new SimpleBehaviorScheduler();
         AgenorRuntime r = AgenorRuntime.builder().behaviorScheduler(scheduler).build();
         assertThat(r.getBehaviorScheduler()).isSameAs(scheduler);
+    }
+
+    @Test
+    void schedulerRunsAsManyBehaviorsAtOnceAsConfigured() throws Exception {
+        runtimeUnderTest = runtimeWithSchedulerThreads(6);
+        var allRunning = new CountDownLatch(6);
+        var release = new CountDownLatch(1);
+        try {
+            for (int i = 0; i < 6; i++) {
+                runtimeUnderTest.getBehaviorScheduler().schedule(OneShotBehavior.from("b" + i, () -> {
+                    allRunning.countDown();
+                    awaitQuietly(release);
+                }));
+            }
+
+            assertThat(allRunning.await(3, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void schedulerRunsNoMoreBehaviorsAtOnceThanConfigured() throws Exception {
+        runtimeUnderTest = runtimeWithSchedulerThreads(1);
+        var started = new CountDownLatch(2);
+        var release = new CountDownLatch(1);
+        try {
+            for (int i = 0; i < 2; i++) {
+                runtimeUnderTest.getBehaviorScheduler().schedule(OneShotBehavior.from("b" + i, () -> {
+                    started.countDown();
+                    awaitQuietly(release);
+                }));
+            }
+
+            assertThat(started.await(500, TimeUnit.MILLISECONDS)).isFalse();
+            release.countDown();
+            assertThat(started.await(3, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            release.countDown();
+        }
+    }
+
+    private static AgenorRuntime runtimeWithSchedulerThreads(int threads) {
+        var defaults = AgenorConfiguration.defaults();
+        var runtime = AgenorRuntime.builder()
+            .withConfiguration(new AgenorConfiguration(defaults.runtime(), defaults.agents(),
+                defaults.messaging(), defaults.directory(),
+                new AgenorConfiguration.SchedulerConfig("simple", threads, null)))
+            .build();
+        runtime.start().join();
+        return runtime;
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Test

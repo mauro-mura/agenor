@@ -9,6 +9,8 @@ import org.slf4j.LoggerFactory;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -16,6 +18,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Provides common functionality for all behaviors.
  */
 public abstract class BaseBehavior implements Behavior {
+
+    /**
+     * Where {@link #action()} runs: platform threads of its own, created on demand and freed after
+     * a minute idle. Not the common pool, which has one thread fewer than the machine has cores and
+     * is shared with the whole application. Not virtual threads either: on Java 21 they run on a
+     * {@code ForkJoinPool} too, which can leave a task queued without waking a worker (JDK-8346175).
+     *
+     * <p>It has no upper limit. What the scheduler starts is limited by the scheduler's own size;
+     * the children of a {@code ParallelBehavior} take one thread each.
+     */
+    private static final Executor ACTIONS = Executors.newCachedThreadPool(
+            Thread.ofPlatform().daemon().name("agenor-behavior-", 0).factory());
 
     protected final Logger log = LoggerFactory.getLogger(getClass());
 
@@ -112,7 +126,7 @@ public abstract class BaseBehavior implements Behavior {
                     log.error("Error handling behavior error: {}", behaviorId, suppressed);
                 }
             }
-        })
+        }, ACTIONS)
         .exceptionally(ex -> {
             // Last line of defense: should not normally happen because we catch in the lambda
             log.error("Behavior future failed: {}", behaviorId, ex);

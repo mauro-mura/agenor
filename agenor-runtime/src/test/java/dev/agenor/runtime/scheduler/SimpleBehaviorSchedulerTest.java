@@ -232,4 +232,32 @@ class SimpleBehaviorSchedulerTest {
         // Stop the behavior to clean up
         faultyBehavior.stop();
     }
+
+    /** Registering is a few map operations: it needs no thread of its own, least of all a shared one. */
+    @Test
+    void schedulingDoesNotWaitForTheCommonPool() throws Exception {
+        try (var full = FullCommonPool.occupy()) {
+            assertThat(scheduler.schedule(OneShotBehavior.from("registered", () -> { })))
+                    .succeedsWithin(Duration.ofSeconds(2));
+        }
+    }
+
+    /** The scheduler has free threads, so what blocks elsewhere in the application is no reason to wait. */
+    @Test
+    void aBehaviorRunsWhileTheCommonPoolIsFull() throws Exception {
+        CountDownLatch ran = new CountDownLatch(1);
+
+        try (var full = FullCommonPool.occupy()) {
+            scheduler.schedule(OneShotBehavior.from("quick", ran::countDown));
+
+            assertThat(ran.await(2, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @Test
+    void stoppingDoesNotWaitForTheCommonPool() throws Exception {
+        try (var full = FullCommonPool.occupy()) {
+            assertThat(scheduler.stop()).succeedsWithin(Duration.ofSeconds(2));
+        }
+    }
 }
