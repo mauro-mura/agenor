@@ -171,6 +171,12 @@ public class DefaultConfigurationLoader implements ConfigurationLoader {
             }
         }
 
+        int schedulerThreads = config.scheduler().threadPoolSize();
+        if (schedulerThreads < 0) {
+            throw new ConfigurationException(
+                    "scheduler.threadPoolSize cannot be negative: " + schedulerThreads);
+        }
+
         log.debug("Configuration validation passed");
     }
 

@@ -210,7 +210,8 @@ public record AgenorConfiguration(
      *
      * @param provider       scheduler implementation identifier (e.g. {@code simple});
      *                       default {@code simple}
-     * @param threadPoolSize thread pool size for behavior execution; default {@code 10}
+     * @param threadPoolSize how many scheduled behaviors run at once; {@code 0}, which is also
+     *                       what a file that does not name it gives, means the default {@code 10}
      * @param properties     provider-specific configuration key/value pairs
      */
     public record SchedulerConfig(
@@ -218,6 +219,8 @@ public record AgenorConfiguration(
             @JsonProperty("threadPoolSize") int threadPoolSize,
             @JsonProperty("properties") Map<String, String> properties
     ) {
+        private static final int DEFAULT_THREADS = 10;
+
         @JsonCreator
         public SchedulerConfig(
                 @JsonProperty("provider") String provider,
@@ -225,13 +228,13 @@ public record AgenorConfiguration(
                 @JsonProperty("properties") Map<String, String> properties
         ) {
             this.provider = provider;
-            this.threadPoolSize = threadPoolSize;
+            this.threadPoolSize = threadPoolSize == 0 ? DEFAULT_THREADS : threadPoolSize;
             this.properties = properties != null ?
                     Map.copyOf(properties) : Collections.emptyMap();
         }
 
         public static SchedulerConfig defaults() {
-            return new SchedulerConfig("simple", 10, null);
+            return new SchedulerConfig("simple", DEFAULT_THREADS, null);
         }
     }
 }

@@ -150,7 +150,8 @@ public class AgenorRuntime {
             imd.setDeadLetterQueue(this.deadLetters);
         }
         this.behaviorScheduler = builder.behaviorScheduler != null ?
-                builder.behaviorScheduler : new SimpleBehaviorScheduler(4, this.telemetry);
+                builder.behaviorScheduler
+                : new SimpleBehaviorScheduler(configuration.scheduler().threadPoolSize(), this.telemetry);
         this.memoryStore = builder.memoryStore; // optional
 
         // Resolve optional-module extension points once (ADR-027). Any of these

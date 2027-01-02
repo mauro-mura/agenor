@@ -84,7 +84,7 @@ misspelled `base-package` shows up there.
 | Key | Default | Description |
 |-----|---------|-------------|
 | `provider` | `simple` | Scheduler implementation |
-| `thread-pool-size` | `10` | Thread pool size |
+| `thread-pool-size` | `10` | How many scheduled behaviors run at once |
 
 ### `agenor.messaging`
 

@@ -13,7 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Executes multiple child behaviors in parallel using virtual threads.
+ * Executes multiple child behaviors in parallel, each on a thread of its own.
  * Supports different completion strategies (ALL, ANY, FIRST, N_OF_M).
  *
  * <p>{@code ParallelBehavior} reports {@link SchedulingHint#ONCE}: the scheduler

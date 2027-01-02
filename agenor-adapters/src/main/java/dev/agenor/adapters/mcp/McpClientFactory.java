@@ -15,7 +15,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.Executors;
 
 /**
  * Factory for {@link AgenorMcpClientAdapter}.
@@ -36,6 +36,16 @@ import java.util.concurrent.ForkJoinPool;
 public final class McpClientFactory {
 
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(30);
+
+    /**
+     * For the factory methods that take no executor. A call blocks its thread until the server
+     * answers: on the common pool, a few calls to a silent one held every thread of it.
+     *
+     * <p>Over HTTP a call still passes through the common pool for an instant when the answer
+     * arrives, because the JDK's {@code HttpClient} completes {@code sendAsync} there.
+     */
+    private static final Executor VIRTUAL_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+
     private static final JacksonMcpJsonMapper DEFAULT_JSON_MAPPER =
             new JacksonMcpJsonMapper(new ObjectMapper());
 
@@ -48,7 +58,7 @@ public final class McpClientFactory {
     // -------------------------------------------------------------------------
 
     /**
-     * Connects to a remote MCP server via Streamable HTTP using {@code ForkJoinPool.commonPool()}.
+     * Connects to a remote MCP server via Streamable HTTP, running its calls on virtual threads.
      *
      * @param endpointUrl full URL of the MCP endpoint, path included
      *                    (e.g. {@code http://localhost:3001/mcp})
@@ -56,7 +66,7 @@ public final class McpClientFactory {
      * @since 0.44.0
      */
     public static AgenorMcpClientAdapter fromStreamableHttp(String endpointUrl) {
-        return fromStreamableHttp(endpointUrl, ForkJoinPool.commonPool(), AgenorTelemetry.noop());
+        return fromStreamableHttp(endpointUrl, VIRTUAL_EXECUTOR, AgenorTelemetry.noop());
     }
 
     /**
@@ -91,7 +101,7 @@ public final class McpClientFactory {
     // -------------------------------------------------------------------------
 
     /**
-     * Connects to an MCP server via SSE using {@code ForkJoinPool.commonPool()}.
+     * Connects to an MCP server via SSE, running its calls on virtual threads.
      *
      * @param serverUrl base URL of the MCP server (e.g. {@code http://localhost:3000})
      * @deprecated since 0.44.0, for removal in 0.46.0. HTTP+SSE was deprecated by the MCP protocol
@@ -101,7 +111,7 @@ public final class McpClientFactory {
      */
     @Deprecated(since = "0.44.0", forRemoval = true)
     public static AgenorMcpClientAdapter fromSse(String serverUrl) {
-        return fromSse(serverUrl, ForkJoinPool.commonPool());
+        return fromSse(serverUrl, VIRTUAL_EXECUTOR);
     }
 
     /**
@@ -132,7 +142,7 @@ public final class McpClientFactory {
      */
     @Deprecated(since = "0.44.0", forRemoval = true)
     public static AgenorMcpClientAdapter fromSse(String serverUrl, AgenorTelemetry telemetry) {
-        return fromSse(serverUrl, ForkJoinPool.commonPool(), telemetry);
+        return fromSse(serverUrl, VIRTUAL_EXECUTOR, telemetry);
     }
 
     /**
@@ -170,7 +180,7 @@ public final class McpClientFactory {
      * @param args    remaining arguments
      */
     public static AgenorMcpClientAdapter fromStdio(String command, String... args) {
-        return fromStdio(ForkJoinPool.commonPool(), command, args);
+        return fromStdio(VIRTUAL_EXECUTOR, command, args);
     }
 
     /**
@@ -193,7 +203,7 @@ public final class McpClientFactory {
      * @since 0.19.0
      */
     public static AgenorMcpClientAdapter fromStdio(AgenorTelemetry telemetry, String command, String... args) {
-        return fromStdio(ForkJoinPool.commonPool(), telemetry, command, args);
+        return fromStdio(VIRTUAL_EXECUTOR, telemetry, command, args);
     }
 
     /**

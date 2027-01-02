@@ -215,8 +215,8 @@ Community adapters are welcome. See `CONTRIBUTING.md`.
 ## 6. Concurrency Model
 
 - Agenor targets Java 21 virtual threads (Project Loom) for lightweight concurrency.
-- Behaviors are executed in virtual threads by the scheduler when appropriate.
-- Blocking operations in behaviors do not monopolize platform threads, simplifying the programming model.
+- Behaviors run on platform threads, not virtual ones. `agenor.scheduler.threadPoolSize` (default 10) is how many scheduled behaviors run at once, across every agent of the runtime.
+- A behavior that blocks holds one of those places until it ends. The children of a `ParallelBehavior` take one thread each, beyond that number.
 - Message handlers should remain responsive; long‑running work can be delegated to behaviors or separate virtual threads.
 
 ## 7. Messaging Flow

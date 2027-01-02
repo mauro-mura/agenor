@@ -268,6 +268,30 @@ class BaseBehaviorTest {
     }
 
     @Test
+    @DisplayName("Should not run the action on the caller's thread")
+    void testExecuteIsAsynchronous() {
+        // Given an action that cannot end before execute() has returned
+        CountDownLatch returned = new CountDownLatch(1);
+        AtomicBoolean sawTheReturn = new AtomicBoolean(false);
+        TestBehavior behavior = new TestBehavior(BehaviorType.ONE_SHOT);
+        behavior.actionCallback = () -> {
+            try {
+                sawTheReturn.set(returned.await(2, TimeUnit.SECONDS));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        // When
+        var execution = behavior.execute();
+        returned.countDown();
+        execution.join();
+
+        // Then: ParallelBehavior starts its children one after the other and relies on this
+        assertThat(sawTheReturn.get()).isTrue();
+    }
+
+    @Test
     @DisplayName("Should not execute action when inactive")
     void testNotExecuteWhenInactive() {
         // Given

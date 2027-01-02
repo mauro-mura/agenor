@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -18,6 +20,7 @@ import dev.agenor.core.Behavior;
 import dev.agenor.core.BehaviorType;
 import dev.agenor.core.composite.SchedulingHint;
 import dev.agenor.core.composite.CompletionStrategy;
+import dev.agenor.runtime.behavior.OneShotBehavior;
 
 @DisplayName("Parallel Behavior Tests")
 class ParallelBehaviorTest {
@@ -56,6 +59,29 @@ class ParallelBehaviorTest {
         assertThat(executionTimestamps).hasSize(3);
         assertThat(duration).isLessThan(600);
         assertThat(parallelBehavior.getCompletedCount()).isEqualTo(3);
+    }
+
+    /** One more than the common pool has threads, which is what the children ran on. */
+    @Test
+    @DisplayName("Should run all children at once however many cores the machine has")
+    void shouldRunEveryChildAtOnce() throws Exception {
+        int children = ForkJoinPool.getCommonPoolParallelism() + 1;
+        var allRunning = new CountDownLatch(children);
+        parallelBehavior = new ParallelBehavior("test-parallel", CompletionStrategy.ALL);
+        for (int i = 0; i < children; i++) {
+            parallelBehavior.addChildBehavior(OneShotBehavior.from("child-" + i, () -> {
+                allRunning.countDown();
+                try {
+                    allRunning.await(3, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+        }
+
+        parallelBehavior.execute();
+
+        assertThat(allRunning.await(2, TimeUnit.SECONDS)).isTrue();
     }
 
     @Test

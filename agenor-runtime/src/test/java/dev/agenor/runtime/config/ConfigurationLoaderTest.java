@@ -98,6 +98,33 @@ class ConfigurationLoaderTest {
     }
 
     @Test
+    @DisplayName("A scheduler block without threadPoolSize gets the documented default")
+    void schedulerBlockWithoutThreadPoolSizeGetsTheDefault(@TempDir Path tempDir) throws Exception {
+        Path configFile = tempDir.resolve("scheduler.yml");
+        Files.writeString(configFile, """
+            agenor:
+              scheduler:
+                provider: simple
+            """);
+
+        AgenorConfiguration config = loader.loadFromFile(configFile.toString());
+
+        assertThat(config.scheduler().threadPoolSize()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("A negative threadPoolSize is refused")
+    void negativeThreadPoolSizeIsRefused() {
+        var defaults = AgenorConfiguration.defaults();
+        var config = new AgenorConfiguration(defaults.runtime(), defaults.agents(), defaults.messaging(),
+                defaults.directory(), new AgenorConfiguration.SchedulerConfig("simple", -1, null));
+
+        assertThatThrownBy(() -> loader.validate(config))
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("threadPoolSize");
+    }
+
+    @Test
     @DisplayName("Should load minimal YAML configuration")
     void shouldLoadMinimalYamlConfiguration(@TempDir Path tempDir) throws Exception {
         String yamlContent = """
