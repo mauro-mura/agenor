@@ -58,6 +58,10 @@ each has a role in the lab:
   bench for experiments with LLM agents. An LLM agent sorts incoming tickets, a specialist drafts
   each reply from a knowledge base, and no draft reaches the customer until a person approves it.
   Spring Boot, in one process or on two nodes over Redis.
+- **[agenor-example-research](https://github.com/mauro-mura/agenor-example-research)** — what
+  happens when an agent depends on another agent, which depends on an external server. An LLM
+  reads documents through the tools of an MCP server, and the tests break that server to see what
+  reaches whoever asked. Spring Boot, in one process or on two nodes over Redis.
 - **[agenor-sentinel](https://github.com/mauro-mura/agenor-sentinel)** — a distributed uptime
   monitor whose nodes come and go, run for 24 hours under injected faults, and kept at Agenor
   0.39.0 as the record of that run.
